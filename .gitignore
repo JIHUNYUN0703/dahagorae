@@ -1,0 +1,54 @@
+# Release assets, including Dahagorae.exe, belong on GitHub Releases.
+*.exe
+*.zip
+*.msi
+*.msix
+*.pdb
+
+# Cargo, Tauri, Node.js and local test output
+target/
+node_modules/
+dist/
+coverage/
+/src-tauri/gen/
+/.build/
+.vite/
+.cache/
+tmp/
+temp/
+*.tsbuildinfo
+
+# Local settings and backups created by the app
+backup_*.json
+catalog.custom.json
+
+# Credentials and per-machine configuration
+.env
+.env.*
+!.env.example
+.npmrc
+*.local
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Editor state, system files and scratch files
+.t3/
+.codex/
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.log
+*.tmp
+*.temp
+*.dmp
+*.bak
+*.swp
+~$*
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

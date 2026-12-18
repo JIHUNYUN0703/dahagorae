@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/win-adapter", "src-tauri"]
+default-members = ["crates/core"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+dahagorae-core = { path = "crates/core" }
+win-adapter = { path = "crates/win-adapter" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync", "io-util", "process", "fs", "net"] }
+windows = "0.62.2"
+sha2 = "0.11"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
+debug = false
+codegen-units = 8
+lto = "thin"

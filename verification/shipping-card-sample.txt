@@ -1,0 +1,10 @@
+【 🐋 다하고래 · PC 출고 카드 】
+
+CPU  AMD Ryzen 7 7800X3D · 물리 코어 8 · 논리 프로세서 16
+GPU  NVIDIA GeForce RTX 5070 Ti · 전용 VRAM 16 GB
+RAM  32 GB · 설정 속도 5600 MT/s / 5600 MT/s
+디스크  NVMe SSD · 1 TB · NVMe
+메인보드  B650M
+BIOS 버전  2.10
+
+자동 검수  정상 7 · 확인 권장 0 · 경고 0
