@@ -161,6 +161,33 @@ pub fn copy_png(owner: isize, png: &[u8]) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exported_samples_convert_to_dib_and_unicode_without_publishing() {
+        let png = include_bytes!("../../../verification/shipping-card-sample.png");
+        let dib = bitmap(png).expect("the real Canvas PNG must fit the Windows decoder");
+        let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+        assert_eq!(&dib[4..8], &width.to_le_bytes());
+        assert_eq!(&dib[8..12], &height.to_le_bytes());
+        assert_eq!(&dib[14..16], &32u16.to_le_bytes());
+        assert_eq!(dib.len(), 40 + 4 * width as usize * height as usize);
+
+        let text = include_str!("../../../verification/shipping-card-sample.txt")
+            .lines()
+            .collect::<Vec<_>>()
+            .join("\r\n");
+        let bytes = text_bytes(&text);
+        let (units, rest) = bytes.as_chunks::<2>();
+        assert!(rest.is_empty());
+        let mut utf16: Vec<u16> = units.iter().copied().map(u16::from_le_bytes).collect();
+        assert_eq!(utf16.pop(), Some(0));
+        let decoded = String::from_utf16(&utf16).unwrap();
+        assert_eq!(decoded, text);
+        assert!(decoded.contains("용량 정보 불일치"));
+        assert!(decoded.contains("출고 전 확인 필요"));
+    }
+
     #[test]
     fn encodings_without_touching_system_clipboard() {
         let mut data = vec![];

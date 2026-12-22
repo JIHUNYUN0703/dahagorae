@@ -33,6 +33,7 @@ fn no_readings_leave_all_seven_unknown() {
             .all(|f| f.value.is_none())
     );
     assert!(!report.profile.ryzen);
+    assert!(!report.has_measurements());
 }
 #[test]
 fn speed_boundaries_and_unsupported_modules() {
@@ -47,7 +48,15 @@ fn speed_boundaries_and_unsupported_modules() {
     ] {
         let checks = evaluate(&inv(Modules, Reading::one(module(kind, speed, 8))));
         assert_eq!(checks[0].level, level);
-        assert_eq!(checks[1].level, Review);
+        assert_eq!(
+            checks[1].level,
+            if matches!(speed, 0 | 65535) {
+                Unknown
+            } else {
+                Review
+            }
+        );
+        assert!(checks[1].detail.contains("모듈 1개"));
     }
 }
 #[test]
@@ -70,9 +79,13 @@ fn mismatches_partial_modules_and_sums() {
         Installed,
         Reading::one(Row::default().with("Bytes", 16u64 << 30)),
     );
-    let ram = &Report::build(&i).parts[2];
+    let report = Report::build(&i);
+    let ram = &report.parts[2];
     assert_eq!(ram.facts[0].value.as_deref(), Some("16 GiB"));
-    assert!(ram.note.is_some());
+    assert!(report.assessment.components.iter().any(|f| f.code
+        == dahagorae_core::assessment::IssueCode::RamCapacityMismatch
+        && f.message.contains("16 GiB")
+        && f.message.contains("8 GiB")));
 }
 #[test]
 fn partial_timeouts_never_make_a_good_report() {
@@ -175,6 +188,16 @@ fn boot_three_states() {
             v
         );
     }
+}
+#[test]
+fn partial_space_and_boot_errors_do_not_report_good() {
+    let mut space_read = Reading::one(Row::default().with("Size", 100u64).with("FreeSpace", 80u64));
+    space_read.issue = Some("일부 조회 실패");
+    assert_eq!(evaluate(&inv(Space, space_read))[5].level, Unknown);
+
+    let mut boot_read = Reading::one(Row::default().with("UEFISecureBootEnabled", 1));
+    boot_read.issue = Some("일부 조회 실패");
+    assert_eq!(evaluate(&inv(SecureBoot, boot_read))[6].level, Unknown);
 }
 #[test]
 fn identical_gpus_are_matched_by_occurrence_and_vram_is_dedicated() {
@@ -289,7 +312,12 @@ fn shipping_respects_lines_and_screens_split_identifiers() {
             .text()
             .starts_with("【 🐋 다하고래 · PC 출고 카드 】\r\n\r\n")
     );
-    assert!(sample.text().ends_with("CPU 점검 완료\r\n팬 점검 완료"));
+    assert!(sample.text().contains("사용자 작성 · 벤치마크 / 세팅 메모\r\nCPU 점검 완료\r\n팬 점검 완료\r\n\r\nWindows 기본 설정 및 부품 정보 기준"));
+    assert!(
+        sample
+            .text()
+            .ends_with("온도·부하·하드웨어 안정성 테스트 미실시")
+    );
     for bad in [
         "PC\n이름 TEST",
         "test@exam\nple.com",
@@ -339,6 +367,10 @@ fn memo_and_export_use_allowlist() {
     );
     for bad in [
         r"C:\Users\abc",
+        r"D:\업무\세팅",
+        r"\\server\private",
+        r"PCI\VEN_1234&DEV_ABCD",
+        "사용자 계정 가나다",
         "aa:bb:cc:dd:ee:ff",
         "aabb.ccdd.eeff",
         "AABBCCDDEEFF",

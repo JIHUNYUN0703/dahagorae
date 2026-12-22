@@ -17,7 +17,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import '@fontsource-variable/pretendard/index.css'
 import mark from '../../assets/icon.svg'
 import { useDesktop, type Desktop } from './controller'
-import type { Tab, Theme } from './model'
+import { displayVersion, type Tab, type Theme } from './model'
 import { UtilityCenter } from './UtilityCenter'
 import { InspectionTab } from './Inspection'
 import { Finish } from './Finish'
@@ -59,11 +59,11 @@ function Sidebar({ d }: { d: Desktop }) {
       >
         <img src={mark} alt="" />
         <span>다하고래</span>
-        <small>v0.3</small>
+        <small>v{displayVersion}</small>
       </button>
       {about && (
         <Suspense>
-          <About close={() => setAbout(false)} />
+          <About d={d} close={() => setAbout(false)} />
         </Suspense>
       )}
       <nav aria-label="작업 메뉴">
@@ -162,7 +162,7 @@ export function App() {
           <UtilityCenter d={d} />
         </Panel>
         <Panel id="finish" current={d.tab}>
-          <Finish d={d} key={d.inspection?.generation ?? 0} />
+          <Finish d={d} />
         </Panel>
         <Panel id="card" current={d.tab}>
           <Shipping d={d} key={d.inspection?.generation ?? 0} />

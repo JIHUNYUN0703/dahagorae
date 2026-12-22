@@ -1,4 +1,5 @@
 use crate::{
+    assessment::{Assessment, Finding, IssueCode::*},
     privacy::model,
     quality::{self, Check},
 };
@@ -167,7 +168,6 @@ pub struct Part {
     pub kind: PartKind,
     pub title: String,
     pub facts: Vec<Fact>,
-    pub note: Option<String>,
     pub integrated: Option<bool>,
     pub kind_source: Option<&'static str>,
 }
@@ -209,7 +209,6 @@ impl Part {
             kind,
             title,
             facts: vec![],
-            note: None,
             integrated: None,
             kind_source: None,
         }
@@ -233,7 +232,7 @@ impl Part {
     }
 }
 
-fn cpus(out: &mut Vec<Part>, data: &Reading) {
+fn cpus(out: &mut Vec<Part>, data: &Reading, findings: &mut Vec<Finding>) {
     for (i, row) in data.entries().enumerate() {
         let mut p = Part::new(PartKind::Cpu, numbered("CPU", i, data.rows.len()));
         let name = row.text("Name");
@@ -267,8 +266,24 @@ fn cpus(out: &mut Vec<Part>, data: &Reading) {
             };
             p.add(label, primary.or(extra).map(|n| format!("{n}개")), source);
         }
-        p.note = data.issue.map(str::to_string);
+        if let Some(missing) = p.missing_fields() {
+            findings.push(p.finding(CpuDetails, format!("{} {missing} 미확인", p.title)));
+        } else if i == 0 && data.issue.is_some() && row.text("Name").is_some() {
+            findings.push(p.finding(CpuPartial, "CPU 목록 일부 미확인"));
+        }
         out.push(p);
+    }
+}
+
+impl Part {
+    fn missing_fields(&self) -> Option<String> {
+        let labels = self
+            .facts
+            .iter()
+            .filter(|f| f.value.is_none())
+            .map(|f| f.label.as_str())
+            .collect::<Vec<_>>();
+        (!labels.is_empty()).then(|| labels.join("·"))
     }
 }
 
@@ -294,10 +309,20 @@ fn display_only(name: &str) -> bool {
     .any(|t| s.contains(t))
 }
 
+fn basic_display(s: &str) -> bool {
+    s.to_ascii_lowercase().contains("basic display adapter") || s.contains("기본 디스플레이 어댑터")
+}
+
 fn gpu_name(s: &str) -> String {
-    s.split_whitespace()
+    if basic_display(s) {
+        return "BASICDISPLAYADAPTER".into();
+    }
+    s.to_ascii_uppercase()
+        .replace("(R)", "")
+        .replace("(TM)", "")
+        .replace(['®', '™'], "")
+        .split_whitespace()
         .collect::<String>()
-        .to_ascii_uppercase()
 }
 
 // The report and driver lookup must agree on what counts as a device.
@@ -316,34 +341,140 @@ pub(crate) fn video_gpus(data: &Reading) -> impl Iterator<Item = &Row> {
         .filter(|row| !display_only(&row.text("Name").unwrap_or_default()))
 }
 
-pub(crate) fn graphics(out: &mut Vec<Part>, dxgi: &Reading, wmi: &Reading) {
-    let mut devices = vec![];
-    let mut unmatched = vec![];
-    for row in dxgi_gpus(dxgi) {
-        devices.push((row, true));
-        unmatched.push(gpu_name(&row.text("Name").unwrap_or_default()));
-    }
+struct Adapter<'a> {
+    row: &'a Row,
+    native: bool,
+    memory_labels: Option<(u16, u16)>,
+}
+
+// A driver SKU can span several physical variants (e.g. GTX 1060 3GB/6GB).
+// Compare explicit model labels only, never infer a capacity from a driver ID.
+fn memory_label(name: &str) -> Option<u16> {
+    static GB: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(?i)\b([0-9]{1,3})\s*GB\b").unwrap());
+    GB.captures(name)?[1].parse().ok()
+}
+
+fn adapters<'a>(dxgi: &'a Reading, wmi: &'a Reading) -> Vec<Adapter<'a>> {
+    let from_wmi = |row| Adapter {
+        row,
+        native: false,
+        memory_labels: None,
+    };
+    let mut devices: Vec<_> = dxgi_gpus(dxgi)
+        .map(|row| Adapter {
+            row,
+            native: true,
+            memory_labels: None,
+        })
+        .collect();
+    let mut unmatched: Vec<_> = (0..devices.len()).collect();
+    let mut named: Vec<Option<(&'a Row, String)>> = Vec::new();
+    let mut unnamed = Vec::new();
     for row in video_gpus(wmi) {
-        let Some(name) = row.text("Name") else {
-            continue;
-        };
-        // Match occurrences, preserving two cards of the very same model.
-        if let Some(index) = unmatched.iter().position(|n| n == &gpu_name(&name)) {
-            unmatched.swap_remove(index);
-        } else {
-            devices.push((row, false));
+        match row.text("Name") {
+            Some(name) => named.push(Some((row, name))),
+            None => unnamed.push(row),
         }
     }
-    let empty = Row::default();
-    if devices.is_empty() {
-        devices.push((&empty, false));
+    let consume =
+        |devices: &mut [Adapter<'a>], unmatched: &mut Vec<usize>, pos: usize, wmi_name: &str| {
+            let device = &mut devices[unmatched.remove(pos)];
+            device.memory_labels = device
+                .row
+                .text("Name")
+                .and_then(|s| memory_label(&s))
+                .zip(memory_label(wmi_name))
+                .filter(|(a, b)| a != b);
+        };
+    // An exact match between two unlabeled names can create a false conflict
+    // elsewhere. Pair explicit capacities first, then pairs with one label,
+    // then unlabeled exact names and finally any remaining model aliases.
+    for pass in 0..5 {
+        for entry in &mut named {
+            let Some((_, name)) = entry.as_ref() else {
+                continue;
+            };
+            let wmi_mem = memory_label(name);
+            let pos = match pass {
+                0 | 3 => {
+                    if (pass == 0) != wmi_mem.is_some() {
+                        continue;
+                    }
+                    let key = gpu_name(name);
+                    unmatched.iter().position(|&i| {
+                        devices[i]
+                            .row
+                            .text("Name")
+                            .is_some_and(|s| gpu_name(&s) == key)
+                    })
+                }
+                1 | 2 => unmatched.iter().position(|&i| {
+                    let dxgi_mem = devices[i].row.text("Name").and_then(|s| memory_label(&s));
+                    let compatible = match (dxgi_mem, wmi_mem) {
+                        (Some(a), Some(b)) => pass == 1 && a == b,
+                        (None, None) => false,
+                        _ => pass == 2,
+                    };
+                    compatible && crate::drivers::alias_matches(devices[i].row, name)
+                }),
+                _ => unmatched
+                    .iter()
+                    .position(|&i| crate::drivers::alias_matches(devices[i].row, name)),
+            };
+            if let Some(pos) = pos {
+                consume(&mut devices, &mut unmatched, pos, name);
+                *entry = None;
+            }
+        }
     }
-    for (i, &(row, native)) in devices.iter().enumerate() {
-        let mut p = Part::new(PartKind::Gpu, numbered("GPU", i, devices.len()));
-        let name = row.text("Name").filter(|s| {
-            !s.to_ascii_lowercase().contains("basic display adapter")
-                && !s.contains("기본 디스플레이 어댑터")
+    for (row, _) in named.into_iter().flatten() {
+        if let Some(slot) = unmatched
+            .iter()
+            .position(|&i| devices[i].row.text("Name").is_none())
+        {
+            // Keep only the source that knows the name. Never transfer VRAM
+            // from an unidentified adapter, including in mixed GPU systems.
+            devices[unmatched.remove(slot)] = from_wmi(row);
+        } else {
+            devices.push(from_wmi(row));
+        }
+    }
+    // An unnamed secondary row is not a second GPU if the primary feed
+    // already accounts for it. Do not attach VRAM to an unverified model.
+    devices.extend(unnamed.into_iter().skip(unmatched.len()).map(from_wmi));
+    devices
+}
+
+pub(crate) fn graphics(
+    out: &mut Vec<Part>,
+    dxgi: &Reading,
+    wmi: &Reading,
+    findings: &mut Vec<Finding>,
+) {
+    let mut devices = adapters(dxgi, wmi);
+    let empty = Row::default();
+    let unavailable = devices.is_empty();
+    if unavailable {
+        devices.push(Adapter {
+            row: &empty,
+            native: false,
+            memory_labels: None,
         });
+    }
+    for (
+        i,
+        &Adapter {
+            row,
+            native,
+            memory_labels,
+        },
+    ) in devices.iter().enumerate()
+    {
+        let mut p = Part::new(PartKind::Gpu, numbered("GPU", i, devices.len()));
+        let raw_name = row.text("Name");
+        let basic = raw_name.as_deref().is_some_and(basic_display);
+        let name = raw_name.filter(|_| !basic);
         let mut vram = None;
         if native && name.is_some() {
             vram = row
@@ -358,8 +489,51 @@ pub(crate) fn graphics(out: &mut Vec<Part>, dxgi: &Reading, wmi: &Reading) {
                 },
             };
         }
-        if name.is_none() {
-            p.note = Some("그래픽 장치 모델을 확인하지 못했습니다.".into());
+        let shared = p.integrated == Some(true);
+        if let Some((a, b)) = memory_labels {
+            findings.push(p.finding(
+                GpuMemoryLabelMismatch,
+                format!(
+                    "{} 모델명 메모리 표기 불일치 · DXGI {a} GB / WMI {b} GB",
+                    p.title
+                ),
+            ));
+        }
+        let likely_shared = p.integrated.is_none()
+            && name
+                .as_deref()
+                .is_some_and(crate::drivers::integrated_label);
+        if unavailable && (dxgi.issue.is_some() || wmi.issue.is_some()) {
+            findings.push(p.finding(GpuUnavailable, "GPU 조회 실패 · 모델과 전용 VRAM 미확인"));
+        } else if basic {
+            findings.push(p.finding(
+                GpuBasicAdapter,
+                format!(
+                    "{} · Windows 기본 디스플레이 어댑터 사용 중, 실제 모델 미확인",
+                    p.title
+                ),
+            ));
+        } else if name.is_none() {
+            findings.push(p.finding(GpuModel, format!("{} 모델명 미확인", p.title)));
+        } else if vram.is_none() && likely_shared {
+            findings.push(p.finding(
+                GpuSharedMemory,
+                format!(
+                    "{} 전용 VRAM 미확인 · 내장형은 공유 메모리 사용 가능",
+                    p.title
+                ),
+            ));
+        } else if vram.is_none() && !shared {
+            findings.push(p.finding(GpuMemory, format!("{} 전용 VRAM 미확인", p.title)));
+        }
+        if i == 0
+            && !unavailable
+            && dxgi.incomplete()
+            && wmi.incomplete()
+            && (dxgi.issue.is_some() && !dxgi.rows.is_empty()
+                || wmi.issue.is_some() && !wmi.rows.is_empty())
+        {
+            findings.push(p.finding(GpuPartial, "그래픽 장치 목록 일부 미확인"));
         }
         p.add(
             "모델명",
@@ -370,14 +544,30 @@ pub(crate) fn graphics(out: &mut Vec<Part>, dxgi: &Reading, wmi: &Reading) {
                 "Win32_VideoController.Name"
             },
         );
-        p.capacity("전용 VRAM", vram, "DXGI · DedicatedVideoMemory");
+        if vram.is_none() && shared {
+            p.add(
+                "전용 VRAM",
+                Some("별도 용량 미확인 · 공유 메모리 제외".into()),
+                "DXGI · DedicatedVideoMemory",
+            );
+        } else {
+            p.capacity("전용 VRAM", vram, "DXGI · DedicatedVideoMemory");
+        }
         out.push(p);
     }
 }
 
-fn memory(out: &mut Vec<Part>, installed: &Reading, modules: &Reading) {
+fn memory(
+    out: &mut Vec<Part>,
+    installed: &Reading,
+    modules: &Reading,
+    findings: &mut Vec<Finding>,
+) {
     let mut p = Part::new(PartKind::Ram, "메모리".into());
-    let total = installed.single().and_then(|r| r.positive("Bytes"));
+    let total = installed
+        .single()
+        .filter(|_| installed.issue.is_none())
+        .and_then(|r| r.positive("Bytes"));
     let sum = if modules.incomplete() {
         None
     } else {
@@ -388,9 +578,15 @@ fn memory(out: &mut Vec<Part>, installed: &Reading, modules: &Reading) {
     };
     let source = match (total, sum) {
         (Some(n), Some(m)) if n != m => {
-            p.note = Some(format!(
-                "설치 용량과 모듈 합계({})가 다릅니다.",
-                bytes(m, false)
+            let (mut a, mut b) = (bytes(n, false), bytes(m, false));
+            if a == b {
+                // If GiB rounding hides the difference, show the exact evidence.
+                a = format!("{n} B");
+                b = format!("{m} B");
+            }
+            findings.push(p.finding(
+                RamCapacityMismatch,
+                format!("설치 RAM {a} / 모듈 합계 {b} — 용량 정보 불일치"),
             ));
             "GetPhysicallyInstalledSystemMemory"
         }
@@ -398,7 +594,22 @@ fn memory(out: &mut Vec<Part>, installed: &Reading, modules: &Reading) {
         (None, Some(_)) => "Win32_PhysicalMemory.Capacity 합계",
         _ => "GetPhysicallyInstalledSystemMemory / 모듈 합계",
     };
-    p.capacity("설치된 RAM", total.or(sum), source);
+    if sum.is_none() {
+        findings.push(if modules.rows.is_empty() {
+            p.finding(RamModulesUnavailable, "RAM 모듈 조회 불가 · 합계 미확인")
+        } else {
+            p.finding(RamModulesPartial, "RAM 모듈 일부만 조회 · 합계 미확인")
+        });
+    }
+    p.capacity(
+        if total.is_none() && sum.is_some() {
+            "RAM 모듈 합계"
+        } else {
+            "설치된 RAM"
+        },
+        total.or(sum),
+        source,
+    );
     for (i, row) in modules.entries().enumerate() {
         let prefix = if modules.rows.is_empty() {
             "모듈".into()
@@ -419,7 +630,7 @@ fn memory(out: &mut Vec<Part>, installed: &Reading, modules: &Reading) {
     out.push(p);
 }
 
-fn disks(out: &mut Vec<Part>, storage: &Reading, drives: &Reading) {
+fn disks(out: &mut Vec<Part>, storage: &Reading, drives: &Reading, findings: &mut Vec<Finding>) {
     // Provider indexes cannot be joined safely. Choose one whole inventory.
     let native = !storage.rows.is_empty() && (storage.issue.is_none() || drives.incomplete());
     let (data, source) = if native {
@@ -437,20 +648,42 @@ fn disks(out: &mut Vec<Part>, storage: &Reading, drives: &Reading) {
             _ => None,
         };
         p.add("저장 방식", media, "MSFT_PhysicalDisk.MediaType");
-        p.note = data.issue.map(str::to_string);
+        if let Some(missing) = p.missing_fields() {
+            findings.push(p.finding(DiskDetails, format!("{} {missing} 미확인", p.title)));
+        }
+        if i == 0 && data.issue.is_some() && !data.rows.is_empty() {
+            findings.push(p.finding(DiskPartial, "물리 디스크 목록 일부 미확인"));
+        }
+        if i == 0
+            && !storage.incomplete()
+            && !drives.incomplete()
+            && storage.rows.len() != drives.rows.len()
+        {
+            findings.push(p.finding(
+                DiskCountDifference,
+                format!(
+                    "물리 디스크 조회 수량 차이 · {} {}개 / {} {}개",
+                    Feed::Storage.name(),
+                    storage.rows.len(),
+                    Feed::Drives.name(),
+                    drives.rows.len()
+                ),
+            ));
+        }
         out.push(p);
     }
 }
 
-fn motherboard(out: &mut Vec<Part>, board: &Reading, bios: &Reading) {
+fn motherboard(out: &mut Vec<Part>, board: &Reading, bios: &Reading, findings: &mut Vec<Finding>) {
     let mut p = Part::new(PartKind::Board, "메인보드".into());
-    for (data, label, key, extra, source) in [
+    for (data, label, key, extra, source, code) in [
         (
             board,
             "보드 모델",
             "Product",
             "BaseBoardProduct",
             "Win32_BaseBoard.Product",
+            BoardModel,
         ),
         (
             bios,
@@ -458,8 +691,10 @@ fn motherboard(out: &mut Vec<Part>, board: &Reading, bios: &Reading) {
             "SMBIOSBIOSVersion",
             "BIOSVersion",
             "Win32_BIOS.SMBIOSBIOSVersion",
+            BiosVersion,
         ),
     ] {
+        let mut incomplete = false;
         for (i, row) in data.entries().enumerate() {
             let primary = row.text(key);
             let alt = row.text(extra);
@@ -468,7 +703,11 @@ fn motherboard(out: &mut Vec<Part>, board: &Reading, bios: &Reading) {
             } else {
                 source.into()
             };
+            incomplete |= alt.is_none() && (primary.is_none() || data.issue.is_some());
             p.add(numbered(label, i, data.rows.len()), primary.or(alt), from);
+        }
+        if incomplete {
+            findings.push(p.finding(code, format!("{label} 미확인")));
         }
     }
     out.push(p);
@@ -498,19 +737,39 @@ impl Profile {
 pub struct Report {
     pub parts: Vec<Part>,
     pub checks: Vec<Check>,
+    pub assessment: Assessment,
     pub profile: Profile,
     pub issues: Vec<String>,
 }
 
 impl Report {
+    pub fn has_measurements(&self) -> bool {
+        self.parts
+            .iter()
+            .flat_map(|p| &p.facts)
+            .any(|f| f.value.is_some())
+            || self
+                .checks
+                .iter()
+                .any(|c| c.level != quality::Level::Unknown)
+    }
+
     pub fn build(inv: &Inventory) -> Self {
         use Feed::*;
         let mut parts = Vec::new();
-        cpus(&mut parts, inv.get(Cpu));
-        graphics(&mut parts, inv.get(Dxgi), inv.get(Video));
-        memory(&mut parts, inv.get(Installed), inv.get(Modules));
-        disks(&mut parts, inv.get(Storage), inv.get(Drives));
-        motherboard(&mut parts, inv.get(Board), inv.get(Bios));
+        let mut findings = Vec::new();
+        cpus(&mut parts, inv.get(Cpu), &mut findings);
+        graphics(&mut parts, inv.get(Dxgi), inv.get(Video), &mut findings);
+        memory(
+            &mut parts,
+            inv.get(Installed),
+            inv.get(Modules),
+            &mut findings,
+        );
+        disks(&mut parts, inv.get(Storage), inv.get(Drives), &mut findings);
+        motherboard(&mut parts, inv.get(Board), inv.get(Bios), &mut findings);
+        let checks = quality::evaluate(inv);
+        let assessment = Assessment::evaluate(&checks, findings);
         let profile = Profile::detect(&parts);
         let issues = Feed::ALL
             .iter()
@@ -522,7 +781,8 @@ impl Report {
             .collect();
         Self {
             parts,
-            checks: quality::evaluate(inv),
+            checks,
+            assessment,
             profile,
             issues,
         }

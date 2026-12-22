@@ -128,10 +128,10 @@ pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
             &["점검"],
         ),
         standard(
-            "REALiX.HWiNFO",
-            "HWiNFO",
+            "CPUID.HWMonitor",
+            "HWMonitor Free",
             "PC 점검",
-            "센서와 하드웨어 모니터링",
+            "온도·전압·팬 속도 확인",
             &["점검"],
         ),
         standard(

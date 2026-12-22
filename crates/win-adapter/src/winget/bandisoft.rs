@@ -2,7 +2,7 @@
 //! mismatch. Never reuse the rejected payload or accept an IPC-supplied URL.
 use super::{diagnostics::HASH_MISMATCH, registered_name};
 use crate::{
-    installer::{LaunchError, Options, Setup},
+    installer::{self, LaunchError, Options, Setup},
     native::native_x64,
     registry::{self, Registration},
     signature::{self, InstallerInfo},
@@ -10,7 +10,8 @@ use crate::{
     utilities::InstallerGuard,
 };
 use dahagorae_core::utility::{
-    Action, App, Availability, InstallProgress, InstallResult, Section, Source, State, lookup,
+    Action, App, Availability, InstallProgress, InstallResult, InstallerReceipt, Section, Source,
+    State, lookup,
 };
 use reqwest::{Client, StatusCode, redirect::Policy};
 use sha2::{Digest, Sha256};
@@ -25,7 +26,7 @@ use std::{
     },
     time::Duration,
 };
-use tokio::{sync::oneshot, task::spawn_blocking, time::timeout};
+use tokio::{sync::oneshot, task::spawn_blocking};
 use windows::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
@@ -235,6 +236,9 @@ impl Product {
         ));
         let before = before.clone();
         let stopped = cancel.clone();
+        // The failed WinGet invocation and this setup have different exits.
+        let receipt = InstallerReceipt::default();
+        let exit = receipt.clone();
         let (verified, ready) = oneshot::channel();
         let worker = spawn_blocking(move || {
             let _guard = guard;
@@ -249,7 +253,7 @@ impl Product {
                         || registry::confirmed_registration(|name| registered_name(app, name));
                     checked_run(&before, action, target, &stopped, read, || {
                         let _ = verified.send(target.to_owned());
-                        setup.launch()
+                        setup.launch(&exit)
                     })
                 },
             )
@@ -263,24 +267,19 @@ impl Product {
             }
             worker.await
         };
-        match timeout(Duration::from_secs(1800), finish).await {
-            Ok(Ok(Ok(Verified(item, reboot)))) => {
+        match InstallerGuard::wait(finish, &cancel, receipt).await {
+            Ok(Ok(Verified(item, reboot))) => {
                 let code = if reboot { 3010 } else { 0 };
                 progress(format!(
                     "공식 설치 종료 코드 {code} · Windows 설치 버전 확인 완료"
                 ));
                 Verified(item, reboot)
             }
-            Ok(Ok(Ok(result))) => result,
-            Ok(Ok(Err(_))) if cancel.load(Ordering::Acquire) => Cancelled,
-            Ok(Ok(Err(error))) => {
+            Ok(Ok(result)) => result,
+            Err(error) => error.into(),
+            Ok(Err(_)) if cancel.load(Ordering::Acquire) => Cancelled,
+            Ok(Err(error)) => {
                 ManualDownload(format!("{reason}\n공식 설치 파일 검증 실패 · {error}"))
-            }
-            _ => {
-                // A timed-out waiter retains its lock and files until exit.
-                // Prevent a slow verification from starting a new process later.
-                cancel.store(true, Ordering::Release);
-                Stop("공식 설치 진행 상태를 확인할 수 없어 남은 작업을 중단합니다.".into())
             }
         }
     }
@@ -331,31 +330,28 @@ fn checked_run(
         Err(LaunchError::Blocked(code)) => {
             let hint =
                 super::diagnostics::hint(code).unwrap_or("Windows에서 설치 실행을 차단했습니다.");
-            return Failed(format!(
-                "공식 설치 실행 실패 · Windows 오류 0x{code:08X}\n{hint}"
-            ));
+            return installer::failure(
+                code,
+                format!("{hint}\n공식 설치 실행 실패 · Windows 오류 0x{code:08X}"),
+            );
         }
         Err(LaunchError::Unknown) => {
             return Stop("공식 설치 프로그램 종료를 확인할 수 없습니다.".into());
         }
     };
     let status = format!("공식 설치 종료 코드 {code} (0x{code:08X})");
-    if code == 1641 {
-        return Stop(format!(
-            "{status}\n설치 프로그램이 다시 시작을 요청했습니다."
-        ));
-    }
     if !matches!(code, 0 | 3010) {
         let hint = super::diagnostics::hint(code).unwrap_or("공식 설치 프로그램이 실패했습니다.");
-        return Failed(format!("{status}\n{hint}"));
+        return installer::failure(code, format!("{hint}\n{status}"));
     }
     match read() {
         Ok(Some(Registration { version: Some(s) })) if version(&s) == Some(expected) => {
             Verified(current(s), code == 3010)
         }
-        _ => Unconfirmed(format!(
-            "{status}\n설치 버전 {target}을 확인하지 못했습니다. 버전을 다시 확인하세요."
-        )),
+        _ => installer::unverified(
+            format!("{status}\n설치 버전 {target}을 확인하지 못했습니다. 버전을 다시 확인하세요."),
+            code == 3010,
+        ),
     }
 }
 

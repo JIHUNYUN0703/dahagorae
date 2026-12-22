@@ -1,3 +1,7 @@
+import versionLabel from '../../assets/display-version.txt?raw'
+
+export const displayVersion = versionLabel.trim()
+
 export type Tab = 'inspect' | 'apps' | 'finish' | 'card'
 export type Theme = 'system' | 'light' | 'dark'
 export type Work = 'detect' | 'drivers' | 'scan' | 'queue' | 'read' | 'finish' | 'copy'
@@ -13,18 +17,41 @@ export type Tool =
   | 'whale'
   | 'bandiView'
   | 'bandizip'
+export type ToolTarget = Tool | { terms: string }
 export type Fact = { label: string; value: string | null; bytes: string | null; source: string }
 export type Part = {
   kind: PartKind
   title: string
   facts: Fact[]
-  note: string | null
   integrated: boolean | null
   kindSource: string | null
 }
 export type Check = { title: string; level: Level; detail: string; source: string; link: Tool | null }
 export type Profile = { ryzen: boolean }
-export type Report = { parts: Part[]; checks: Check[]; profile: Profile; issues: string[] }
+export type Finding = {
+  code: string
+  part: PartKind
+  target: string
+  level: Level
+  message: string
+  advice: string
+}
+export type Assessment = {
+  level: Level
+  verdict: string
+  summary: { level: Level; label: string; count: number }[]
+  attention: string[]
+  componentSummary: string
+  components: Finding[]
+  scope: [string, string]
+}
+export type Report = {
+  parts: Part[]
+  checks: Check[]
+  profile: Profile
+  issues: string[]
+  assessment: Assessment
+}
 export type DriverLink = {
   vendor: 'NVIDIA' | 'AMD' | 'Intel'
   url: string
@@ -44,8 +71,9 @@ export type Inspection = DriverLookup & { report: Report; time: string }
 export type ProbeProgress = { done: number; total: number; label: string }
 export type Card = {
   lines: { title: string; kind: PartKind; value: string; detail: string | null }[]
-  summary: { level: Level; label: string; count: number }[]
-  attention: string[]
+  assessment: Assessment
+  detectedAt: string
+  version: string
   memo: string | null
 }
 
@@ -85,21 +113,34 @@ export type Phase =
   | 'failed'
   | 'cancelled'
   | 'unconfirmed'
+  | 'denied'
+  | 'timedOut'
+  | 'stopped'
 export type Job = {
   id: string
+  attempt: number
   phase: Phase
   message: string
   manualDownload?: boolean
   version: Availability | null
   reboot: boolean
 }
-export type Queue = {
+export type QueueSnapshot = {
+  batchId: number
+  revision: number
+  retries: number
   jobs: Job[]
-  log: Pick<Job, 'id' | 'phase' | 'message' | 'manualDownload'>[]
+  log: Pick<Job, 'id' | 'attempt' | 'phase' | 'message' | 'manualDownload'>[]
   mode: Mode
   done: number
   stopping: boolean
 }
+export type Queue = QueueSnapshot & {
+  history?: QueueSnapshot[]
+  blockedIds: string[]
+  rebootRequired: boolean
+}
+export type Batch = { ids: string[]; mode: Mode; retryBatch?: number }
 
 export type Group = 'extensions' | 'suggestions' | 'widgets' | 'search'
 export type Kind = 'REG_SZ' | 'REG_DWORD'
@@ -166,6 +207,9 @@ export const phaseLabel: Record<Phase, string> = {
   failed: '실패',
   cancelled: '취소',
   unconfirmed: '확인 필요',
+  denied: '권한 거부',
+  timedOut: '시간 초과',
+  stopped: '작업 중단',
 }
 export const sourceLabel: Record<Source, string> = {
   winget: 'WinGet',
@@ -217,6 +261,11 @@ export function valueText(v: Value) {
 }
 export function clock(t: string) {
   return `${t.slice(9, 11)}:${t.slice(11, 13)}:${t.slice(13, 15)}`
+}
+export function detectedAt(t: string) {
+  return /^\d{8}_\d{6}$/.test(t)
+    ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)} ${clock(t)}`
+    : '미확인'
 }
 export function byId<T extends { id: string }>(items: T[]): Record<string, T> {
   return Object.fromEntries(items.map((item) => [item.id, item]))

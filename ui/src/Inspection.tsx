@@ -16,8 +16,16 @@ import {
 import mark from '../../assets/icon.svg'
 import type { Desktop } from './controller'
 import { DriverButton } from './DriverButton'
-import { clock, levelLabel, toolLabel, type Check, type Level, type Part } from './model'
-import { Heading, Progress, Spinner, partIcons } from './shared'
+import {
+  detectedAt,
+  levelLabel,
+  toolLabel,
+  type Assessment,
+  type Check,
+  type Finding,
+  type Part,
+} from './model'
+import { Heading, Modal, Progress, Spinner, partIcons } from './shared'
 
 const icons = {
   good: CheckCircle2,
@@ -101,9 +109,11 @@ export function NeedDetection({ d, card = false }: { d: Desktop; card?: boolean 
       <h2>
         {pending
           ? '내 PC를 확인하고 있습니다'
-          : card
-            ? '출고 카드에 담을 사양이 필요합니다'
-            : '내 PC의 출고 준비 상태를 확인하세요'}
+          : d.detectFailed
+            ? '감지 결과를 가져오지 못했습니다'
+            : card
+              ? '출고 카드에 담을 사양이 필요합니다'
+              : '내 PC의 출고 준비 상태를 확인하세요'}
       </h2>
       {pending ? (
         <div className="detect-progress">
@@ -116,9 +126,11 @@ export function NeedDetection({ d, card = false }: { d: Desktop; card?: boolean 
         </div>
       ) : (
         <p>
-          {card
-            ? '먼저 사양과 자동 검수 결과를 가져오세요.'
-            : 'CPU, 그래픽 카드, 메모리, 저장장치와 메인보드 사양을 읽고 7가지 항목을 검수합니다.'}
+          {d.detectFailed
+            ? `${d.memo ? '출고 메모는 유지했습니다. ' : ''}이전 결과는 공유할 수 없습니다. 다시 감지하세요.`
+            : card
+              ? '먼저 사양과 자동 검수 결과를 가져오세요.'
+              : 'CPU, 그래픽 카드, 메모리, 저장장치와 메인보드 사양을 읽고 7가지 항목을 검수합니다.'}
         </p>
       )}
       <button className="btn primary large" onClick={d.detect} disabled={!!d.busy}>
@@ -158,7 +170,41 @@ function CheckRow({ item, d, details }: { item: Check; d: Desktop; details: bool
   )
 }
 
-function PartCard({ part, details }: { part: Part; details: boolean }) {
+function FindingRow({ item }: { item: Finding }) {
+  const Icon = icons[item.level]
+  return (
+    <div className="finding-row">
+      <span className={`badge ${item.level}`}>
+        <Icon size={13} />
+        {levelLabel[item.level]}
+      </span>
+      <div>
+        <strong>{item.message}</strong>
+        <small>{item.advice}</small>
+      </div>
+    </div>
+  )
+}
+
+function Verdict({ result, showFindings }: { result: Assessment; showFindings: boolean }) {
+  const Icon = icons[result.level]
+  return (
+    <section className="panel verdict" aria-label="종합 결과">
+      <div className="verdict-header">
+        <h2>종합 결과</h2>
+        <strong className={`badge ${result.level}`}>
+          <Icon size={16} /> {result.verdict}
+        </strong>
+        <span>부품 정보 확인 · {result.componentSummary}</span>
+      </div>
+      {showFindings &&
+        result.components.map((item) => <FindingRow key={item.target + item.code} item={item} />)}
+      <small className="scope-note">{result.scope.join(' · ')}</small>
+    </section>
+  )
+}
+
+function PartCard({ part, details, findings }: { part: Part; details: boolean; findings: Finding[] }) {
   const Icon = partIcons[part.kind]
   return (
     <article className="panel part">
@@ -200,13 +246,22 @@ function PartCard({ part, details }: { part: Part; details: boolean }) {
           {part.kindSource} = {String(part.integrated)}
         </small>
       )}
-      {part.note && <p className="caution">{part.note}</p>}
+      {findings.map((item) => (
+        <FindingRow key={item.code} item={item} />
+      ))}
     </article>
   )
 }
 
 export function InspectionTab({ d }: { d: Desktop }) {
   const [view, setView] = useState<'qc' | 'parts'>('qc')
+  const [confirm, setConfirm] = useState(false)
+  function rescan(clear: boolean) {
+    setConfirm(false)
+    setView('qc')
+    if (clear) void d.clearAndDetect()
+    else void d.detect()
+  }
   const [details, setDetails] = useState(true)
   const info = d.inspection
   const checks = info?.report.checks ?? []
@@ -216,7 +271,7 @@ export function InspectionTab({ d }: { d: Desktop }) {
         title="사양 · 자동 검수"
         subtitle={
           info
-            ? `${clock(info.time)} 감지 완료 · 이 PC에서만 확인합니다.`
+            ? `${detectedAt(info.time)} 감지 · 이 PC에서만 확인합니다.`
             : '사양 감지는 Windows 설정을 변경하지 않습니다.'
         }
         actions={
@@ -227,10 +282,10 @@ export function InspectionTab({ d }: { d: Desktop }) {
                 className="btn"
                 disabled={!!d.busy}
                 onClick={() => {
-                  setView('qc')
-                  d.detect()
+                  if (d.memo.trim()) setConfirm(true)
+                  else rescan(false)
                 }}
-                title="이전 감지 결과와 카드 메모를 지우고 새로 감지합니다."
+                title="현재 PC 사양과 기본 설정을 다시 확인합니다."
               >
                 <RefreshCw size={16} />
                 다시 감지
@@ -243,19 +298,31 @@ export function InspectionTab({ d }: { d: Desktop }) {
           )
         }
       />
+      {confirm && (
+        <Modal
+          title="다시 감지할 때 출고 메모를 유지할까요?"
+          close={() => setConfirm(false)}
+          actions={
+            <>
+              <button className="btn" onClick={() => setConfirm(false)}>
+                취소
+              </button>
+              <button className="btn" disabled={!!d.busy} onClick={() => rescan(true)}>
+                메모 비우고 다시 감지
+              </button>
+              <button className="btn primary" disabled={!!d.busy} onClick={() => rescan(false)}>
+                메모 유지하고 다시 감지
+              </button>
+            </>
+          }
+        >
+          새 감지 결과로 출고 카드를 만듭니다. 감지에 실패하면 메모를 그대로 보관합니다.
+        </Modal>
+      )}
       {!info ? (
         <NeedDetection d={d} />
       ) : (
         <>
-          {info.report.issues.length > 0 && (
-            <div className="callout alert">
-              <CircleAlert size={17} />
-              <div>
-                <b>일부 조회를 완료하지 못했습니다.</b>
-                <small>{info.report.issues.join(' / ')}</small>
-              </div>
-            </div>
-          )}
           <div className="view-bar">
             <div className="segment">
               <button aria-pressed={view === 'qc'} onClick={() => setView('qc')}>
@@ -272,22 +339,19 @@ export function InspectionTab({ d }: { d: Desktop }) {
               출처 표시
             </label>
           </div>
+          <Verdict result={info.report.assessment} showFindings={view === 'qc'} />
           {view === 'qc' ? (
             <>
               <div className="panel qc">
                 <div className="summary">
                   <h2>
-                    검수 결과 <span>{checks.length}</span>
+                    기본 설정 검수 <span>{checks.length}</span>
                   </h2>
-                  {(Object.keys(levelLabel) as Level[]).map((level) => {
-                    const n = checks.filter((c) => c.level === level).length
-                    if (!n && (level === 'info' || level === 'unknown')) return null
-                    return (
-                      <span key={level} className={`badge ${level}`}>
-                        {levelLabel[level]} {n}
-                      </span>
-                    )
-                  })}
+                  {info.report.assessment.summary.map(({ level, label, count }) => (
+                    <span key={level} className={`badge ${level}`}>
+                      {label} {count}
+                    </span>
+                  ))}
                 </div>
                 {checks.map((item) => (
                   <CheckRow key={item.title} d={d} item={item} details={details} />
@@ -302,7 +366,12 @@ export function InspectionTab({ d }: { d: Desktop }) {
             <>
               <div className="part-grid">
                 {info.report.parts.map((p) => (
-                  <PartCard key={p.title} part={p} details={details} />
+                  <PartCard
+                    key={p.title}
+                    part={p}
+                    details={details}
+                    findings={info.report.assessment.components.filter((f) => f.target === p.title)}
+                  />
                 ))}
               </div>
               <p className="fine">
@@ -311,6 +380,15 @@ export function InspectionTab({ d }: { d: Desktop }) {
                 1,073,741,824바이트입니다.
               </p>
             </>
+          )}
+          {details && info.report.issues.length > 0 && (
+            <details className="panel probe-details">
+              <summary>조회 출처 참고 사항 ({info.report.issues.length})</summary>
+              <p>
+                다른 출처에서 확인한 정보는 누락으로 집계하지 않습니다. 이 기록은 카드에서 제외됩니다.
+              </p>
+              <small>{info.report.issues.join(' / ')}</small>
+            </details>
           )}
         </>
       )}

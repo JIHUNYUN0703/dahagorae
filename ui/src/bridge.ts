@@ -15,7 +15,7 @@ import type {
   Queue,
   ScanProgress,
   Startup,
-  Tool,
+  ToolTarget,
 } from './model'
 
 export const api = {
@@ -29,12 +29,12 @@ export const api = {
   discard: (ticket: number) => invoke<void>('discard_preview', { ticket }),
   apply: (ticket: number) => invoke<Outcome>('commit_finish', { ticket, confirmed: true }),
   scan: (ids: string[]) => invoke<Availability[]>('scan_apps', { ids }),
-  install: (ids: string[], mode: Mode, officeConfirmed = false) =>
-    invoke<Queue>('run_queue', { ids, mode, confirmed: true, officeConfirmed }),
+  install: (ids: string[], mode: Mode, officeConfirmed = false, retryBatch?: number) =>
+    invoke<Queue>('run_queue', { ids, mode, confirmed: true, officeConfirmed, retryBatch }),
   driver: (generation: number | null, gpu: number, link: number) =>
     invoke<void>('open_driver', { generation, gpu, link }),
   cancel: () => invoke<void>('cancel_work'),
-  tool: (target: Tool) => invoke<void>('open_tool', { target }),
+  tool: (target: ToolTarget) => invoke<void>('open_tool', { target }),
   card: (generation: number, memo: string) => invoke<Card>('shipping_card', { generation, memo }),
   copy: (
     generation: number,

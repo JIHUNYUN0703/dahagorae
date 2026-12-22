@@ -6,12 +6,23 @@ use commands::*;
 use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
 use tauri::{Emitter, Manager};
 
+fn app_context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    // Set the native title before Tauri creates the first window.
+    for window in &mut context.config_mut().app.windows {
+        if window.label == "main" {
+            window.title = format!("{} v{}", window.title, dahagorae_core::DISPLAY_VERSION);
+        }
+    }
+    context
+}
+
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|s| s == "--admin-worker") {
         std::process::exit(win_adapter::admin::admin_worker(&args));
     }
-    let mut context = tauri::generate_context!();
+    let mut context = app_context();
     if context.config().app.app_directories_override.is_none()
         && let Some(profile) = win_adapter::previous_webview_profile(&context.config().identifier)
     {
@@ -57,4 +68,19 @@ fn main() {
         ])
         .run(context)
         .expect("다하고래 초기화 실패");
+}
+
+#[test]
+fn native_title_includes_hotfix_without_changing_package_version() {
+    let context = app_context();
+    let config = context.config();
+    assert_eq!(config.version.as_deref(), Some("0.3.1"));
+    assert_eq!(context.package_info().version.to_string(), "0.3.1");
+    let main = config
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .unwrap();
+    assert_eq!(main.title, "다하고래 v0.3.1 HF3");
 }

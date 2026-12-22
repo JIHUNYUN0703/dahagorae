@@ -37,7 +37,7 @@ const appSymbols: Record<string, LucideIcon> = {
   'Git.Git': GitBranch,
   'CPUID.CPU-Z': Cpu,
   'TechPowerUp.GPU-Z': Gpu,
-  'REALiX.HWiNFO': SquareActivity,
+  'CPUID.HWMonitor': SquareActivity,
   'CrystalDewWorld.CrystalDiskInfo': HardDrive,
   'CrystalDewWorld.CrystalDiskMark': Gauge,
   'OBSProject.OBSStudio': MonitorPlay,

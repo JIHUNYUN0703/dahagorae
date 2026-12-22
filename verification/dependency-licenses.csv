@@ -1,0 +1,589 @@
+ecosystem,name,version,declared_license,scope,notice_evidence,package_page
+Cargo,adler2,2.0.1,0BSD OR MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/adler2/2.0.1
+Cargo,aho-corasick,1.1.5,Unlicense OR MIT,windows-normal,bundled-notice,https://crates.io/crates/aho-corasick/1.1.5
+Cargo,alloc-no-stdlib,3.0.0,BSD-3-Clause,windows-normal,bundled-notice,https://crates.io/crates/alloc-no-stdlib/3.0.0
+Cargo,alloc-stdlib,0.3.0,BSD-3-Clause,windows-normal,bundled-upstream-notice,https://crates.io/crates/alloc-stdlib/0.3.0
+Cargo,anyhow,1.0.105,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/anyhow/1.0.105
+Cargo,async-broadcast,0.7.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/async-broadcast/0.7.2
+Cargo,async-channel,2.5.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-channel/2.5.0
+Cargo,async-executor,1.14.1,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-executor/1.14.1
+Cargo,async-io,2.6.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-io/2.6.0
+Cargo,async-lock,3.5.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-lock/3.5.0
+Cargo,async-process,2.6.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-process/2.6.0
+Cargo,async-recursion,1.2.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/async-recursion/1.2.0
+Cargo,async-signal,0.2.15,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-signal/0.2.15
+Cargo,async-task,4.8.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/async-task/4.8.0
+Cargo,async-trait,0.1.92,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/async-trait/0.1.92
+Cargo,atk,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/atk/0.19.0
+Cargo,atk-sys,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/atk-sys/0.19.0
+Cargo,atomic-waker,1.1.2,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/atomic-waker/1.1.2
+Cargo,autocfg,1.5.2,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/autocfg/1.5.2
+Cargo,base64,0.21.7,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/base64/0.21.7
+Cargo,base64,0.22.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/base64/0.22.1
+Cargo,base64,0.23.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/base64/0.23.1
+Cargo,bit-set,0.11.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/bit-set/0.11.1
+Cargo,bit-vec,0.10.2,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/bit-vec/0.10.2
+Cargo,bitflags,2.13.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/bitflags/2.13.2
+Cargo,block-buffer,0.12.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/block-buffer/0.12.2
+Cargo,block2,0.6.2,MIT,other-target,manifest-only,https://crates.io/crates/block2/0.6.2
+Cargo,blocking,1.7.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/blocking/1.7.0
+Cargo,brotli,9.1.6,BSD-3-Clause AND MIT,windows-normal,bundled-notice,https://crates.io/crates/brotli/9.1.6
+Cargo,brotli-decompressor,6.4.2,BSD-3-Clause/MIT,windows-normal,bundled-notice,https://crates.io/crates/brotli-decompressor/6.4.2
+Cargo,bumpalo,3.20.4,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/bumpalo/3.20.4
+Cargo,byteorder,1.5.1,Unlicense OR MIT,windows-normal,bundled-notice,https://crates.io/crates/byteorder/1.5.1
+Cargo,bytes,1.12.2,MIT,windows-normal,bundled-notice,https://crates.io/crates/bytes/1.12.2
+Cargo,cairo-rs,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/cairo-rs/0.22.11
+Cargo,cairo-sys-rs,0.22.9,MIT,other-target,archive-notice,https://crates.io/crates/cairo-sys-rs/0.22.9
+Cargo,camino,1.2.6,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/camino/1.2.6
+Cargo,cargo-platform,0.3.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/cargo-platform/0.3.3
+Cargo,cargo_metadata,0.23.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/cargo_metadata/0.23.1
+Cargo,cargo_toml,1.0.1,Apache-2.0 OR MIT,windows-build-only,bundled-notice,https://crates.io/crates/cargo_toml/1.0.1
+Cargo,cc,1.14.0,MIT OR Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/cc/1.14.0
+Cargo,cesu8,1.1.0,Apache-2.0/MIT,other-target,archive-notice,https://crates.io/crates/cesu8/1.1.0
+Cargo,cfb,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/cfb/0.14.0
+Cargo,cfg-expr,0.20.11,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/cfg-expr/0.20.11
+Cargo,cfg-if,1.0.5,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/cfg-if/1.0.5
+Cargo,combine,4.6.10,MIT,other-target,archive-notice,https://crates.io/crates/combine/4.6.10
+Cargo,concurrent-queue,2.5.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/concurrent-queue/2.5.0
+Cargo,const-oid,0.10.3,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/const-oid/0.10.3
+Cargo,cookie,0.18.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/cookie/0.18.4
+Cargo,core-foundation,0.10.1,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/core-foundation/0.10.1
+Cargo,core-foundation-sys,0.8.7,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/core-foundation-sys/0.8.7
+Cargo,core-graphics,0.25.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/core-graphics/0.25.0
+Cargo,core-graphics-types,0.2.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/core-graphics-types/0.2.0
+Cargo,cpufeatures,0.3.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/cpufeatures/0.3.2
+Cargo,crc32fast,1.5.6,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/crc32fast/1.5.6
+Cargo,crossbeam-channel,0.5.17,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/crossbeam-channel/0.5.17
+Cargo,crossbeam-utils,0.8.23,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/crossbeam-utils/0.8.23
+Cargo,crypto-common,0.2.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/crypto-common/0.2.2
+Cargo,cssparser,0.38.0,MPL-2.0,windows-normal,bundled-notice,https://crates.io/crates/cssparser/0.38.0
+Cargo,cssparser-macros,0.7.1,MPL-2.0,windows-normal,bundled-notice,https://crates.io/crates/cssparser-macros/0.7.1
+Cargo,ctor,1.0.15,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/ctor/1.0.15
+Cargo,darling,0.24.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/darling/0.24.1
+Cargo,darling_core,0.24.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/darling_core/0.24.1
+Cargo,darling_macro,0.24.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/darling_macro/0.24.1
+Cargo,dbus,0.9.12,Apache-2.0/MIT,other-target,archive-notice,https://crates.io/crates/dbus/0.9.12
+Cargo,deranged,0.5.9,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/deranged/0.5.9
+Cargo,derive_more,2.1.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/derive_more/2.1.1
+Cargo,derive_more-impl,2.1.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/derive_more-impl/2.1.1
+Cargo,digest,0.11.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/digest/0.11.3
+Cargo,dirs,7.0.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/dirs/7.0.0
+Cargo,dirs-sys,0.5.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/dirs-sys/0.5.0
+Cargo,dispatch2,0.3.1,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/dispatch2/0.3.1
+Cargo,displaydoc,0.2.7,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/displaydoc/0.2.7
+Cargo,dlopen2,0.8.2,MIT,other-target,manifest-only,https://crates.io/crates/dlopen2/0.8.2
+Cargo,dlopen2_derive,0.4.3,MIT,other-target,manifest-only,https://crates.io/crates/dlopen2_derive/0.4.3
+Cargo,dom_query,0.30.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/dom_query/0.30.0
+Cargo,dpi,0.1.2,Apache-2.0 AND MIT,windows-normal,bundled-notice,https://crates.io/crates/dpi/0.1.2
+Cargo,dtoa,1.0.11,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/dtoa/1.0.11
+Cargo,dtoa-short,0.3.5,MPL-2.0,windows-normal,bundled-notice,https://crates.io/crates/dtoa-short/0.3.5
+Cargo,dunce,1.0.5,CC0-1.0 OR MIT-0 OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/dunce/1.0.5
+Cargo,dyn-clone,1.0.20,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/dyn-clone/1.0.20
+Cargo,embed-resource,3.0.12,MIT,windows-build-only,bundled-notice,https://crates.io/crates/embed-resource/3.0.12
+Cargo,embed_plist,1.2.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/embed_plist/1.2.2
+Cargo,endi,1.1.1,MIT,other-target,archive-notice,https://crates.io/crates/endi/1.1.1
+Cargo,enumflags2,0.7.12,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/enumflags2/0.7.12
+Cargo,enumflags2_derive,0.7.12,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/enumflags2_derive/0.7.12
+Cargo,equivalent,1.0.3,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/equivalent/1.0.3
+Cargo,erased-serde,0.4.12,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/erased-serde/0.4.12
+Cargo,errno,0.3.15,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/errno/0.3.15
+Cargo,event-listener,5.4.2,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/event-listener/5.4.2
+Cargo,event-listener-strategy,0.5.4,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/event-listener-strategy/0.5.4
+Cargo,fastrand,2.5.0,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/fastrand/2.5.0
+Cargo,fdeflate,0.3.7,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/fdeflate/0.3.7
+Cargo,field-offset,0.3.6,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/field-offset/0.3.6
+Cargo,find-msvc-tools,0.1.18,MIT OR Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/find-msvc-tools/0.1.18
+Cargo,flate2,1.1.11,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/flate2/1.1.11
+Cargo,fnv,1.0.7,Apache-2.0 / MIT,windows-normal,bundled-notice,https://crates.io/crates/fnv/1.0.7
+Cargo,foldhash,0.2.0,Zlib,windows-normal,bundled-notice,https://crates.io/crates/foldhash/0.2.0
+Cargo,foreign-types,0.3.2,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/foreign-types/0.3.2
+Cargo,foreign-types,0.5.0,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/foreign-types/0.5.0
+Cargo,foreign-types-macros,0.2.4,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/foreign-types-macros/0.2.4
+Cargo,foreign-types-shared,0.1.1,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/foreign-types-shared/0.1.1
+Cargo,foreign-types-shared,0.3.1,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/foreign-types-shared/0.3.1
+Cargo,form_urlencoded,1.2.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/form_urlencoded/1.2.3
+Cargo,futures,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures/0.3.34
+Cargo,futures-channel,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-channel/0.3.34
+Cargo,futures-core,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-core/0.3.34
+Cargo,futures-executor,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-executor/0.3.34
+Cargo,futures-io,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-io/0.3.34
+Cargo,futures-lite,2.7.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/futures-lite/2.7.0
+Cargo,futures-macro,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-macro/0.3.34
+Cargo,futures-sink,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-sink/0.3.34
+Cargo,futures-task,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-task/0.3.34
+Cargo,futures-util,0.3.34,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/futures-util/0.3.34
+Cargo,gdk,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gdk/0.19.0
+Cargo,gdk-pixbuf,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/gdk-pixbuf/0.22.11
+Cargo,gdk-pixbuf-sys,0.22.9,MIT,other-target,archive-notice,https://crates.io/crates/gdk-pixbuf-sys/0.22.9
+Cargo,gdk-sys,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gdk-sys/0.19.0
+Cargo,gdkwayland-sys,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gdkwayland-sys/0.19.0
+Cargo,gdkx11,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gdkx11/0.19.0
+Cargo,gdkx11-sys,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gdkx11-sys/0.19.0
+Cargo,getrandom,0.3.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/getrandom/0.3.4
+Cargo,getrandom,0.4.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/getrandom/0.4.4
+Cargo,gio,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/gio/0.22.11
+Cargo,gio-sys,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/gio-sys/0.22.11
+Cargo,glib,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/glib/0.22.11
+Cargo,glib-macros,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/glib-macros/0.22.11
+Cargo,glib-sys,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/glib-sys/0.22.11
+Cargo,glob,0.3.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/glob/0.3.4
+Cargo,gobject-sys,0.22.9,MIT,other-target,archive-notice,https://crates.io/crates/gobject-sys/0.22.9
+Cargo,gtk,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gtk/0.19.0
+Cargo,gtk-sys,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gtk-sys/0.19.0
+Cargo,gtk3-macros,0.19.0,MIT,other-target,archive-notice,https://crates.io/crates/gtk3-macros/0.19.0
+Cargo,hashbrown,0.17.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/hashbrown/0.17.2
+Cargo,heck,0.5.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/heck/0.5.0
+Cargo,hermit-abi,0.5.3,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/hermit-abi/0.5.3
+Cargo,hex,0.4.3,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/hex/0.4.3
+Cargo,html5ever,0.40.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/html5ever/0.40.1
+Cargo,http,1.6.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/http/1.6.0
+Cargo,http-body,1.1.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/http-body/1.1.0
+Cargo,http-body-util,0.1.5,MIT,windows-normal,bundled-notice,https://crates.io/crates/http-body-util/0.1.5
+Cargo,httparse,1.10.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/httparse/1.10.1
+Cargo,hybrid-array,0.4.16,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/hybrid-array/0.4.16
+Cargo,hyper,1.13.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/hyper/1.13.1
+Cargo,hyper-tls,0.6.0,MIT/Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/hyper-tls/0.6.0
+Cargo,hyper-util,0.1.22,MIT,windows-normal,bundled-notice,https://crates.io/crates/hyper-util/0.1.22
+Cargo,ico,0.6.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/ico/0.6.0
+Cargo,icu_collections,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_collections/2.4.0
+Cargo,icu_locale_core,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_locale_core/2.4.0
+Cargo,icu_normalizer,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_normalizer/2.4.0
+Cargo,icu_normalizer_data,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_normalizer_data/2.4.0
+Cargo,icu_properties,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_properties/2.4.0
+Cargo,icu_properties_data,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_properties_data/2.4.0
+Cargo,icu_provider,2.4.0,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/icu_provider/2.4.0
+Cargo,ident_case,1.0.1,MIT/Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/ident_case/1.0.1
+Cargo,idna,1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/idna/1.1.0
+Cargo,idna_adapter,1.2.2,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/idna_adapter/1.2.2
+Cargo,indexmap,2.15.0,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/indexmap/2.15.0
+Cargo,infer,0.22.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/infer/0.22.0
+Cargo,ipnet,2.12.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/ipnet/2.12.3
+Cargo,itoa,1.0.19,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/itoa/1.0.19
+Cargo,javascriptcore-rs,2.1.0,MIT,other-target,archive-notice,https://crates.io/crates/javascriptcore-rs/2.1.0
+Cargo,javascriptcore-rs-sys,2.1.0,MIT,other-target,archive-notice,https://crates.io/crates/javascriptcore-rs-sys/2.1.0
+Cargo,jni,0.21.1,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/jni/0.21.1
+Cargo,jni-sys,0.3.1,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/jni-sys/0.3.1
+Cargo,jni-sys,0.4.1,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/jni-sys/0.4.1
+Cargo,jni-sys-macros,0.4.1,MIT OR Apache-2.0,other-target,manifest-only,https://crates.io/crates/jni-sys-macros/0.4.1
+Cargo,js-sys,0.3.107,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/js-sys/0.3.107
+Cargo,json-patch,5.0.0,MIT/Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/json-patch/5.0.0
+Cargo,jsonptr,0.8.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/jsonptr/0.8.2
+Cargo,keyboard-types,0.8.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/keyboard-types/0.8.3
+Cargo,libappindicator,0.10.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/libappindicator/0.10.0
+Cargo,libappindicator-sys,0.10.0,Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/libappindicator-sys/0.10.0
+Cargo,libc,0.2.191,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/libc/0.2.191
+Cargo,libdbus-sys,0.2.7,Apache-2.0/MIT,other-target,archive-notice,https://crates.io/crates/libdbus-sys/0.2.7
+Cargo,libloading,0.9.1,ISC,other-target,archive-notice,https://crates.io/crates/libloading/0.9.1
+Cargo,libredox,0.1.25,MIT,other-target,archive-notice,https://crates.io/crates/libredox/0.1.25
+Cargo,link-section,0.19.5,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/link-section/0.19.5
+Cargo,linux-raw-sys,0.12.1,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/linux-raw-sys/0.12.1
+Cargo,litemap,0.8.3,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/litemap/0.8.3
+Cargo,lock_api,0.4.14,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/lock_api/0.4.14
+Cargo,log,0.4.35,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/log/0.4.35
+Cargo,markup5ever,0.40.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/markup5ever/0.40.0
+Cargo,memchr,2.8.4,Unlicense OR MIT,windows-normal,bundled-notice,https://crates.io/crates/memchr/2.8.4
+Cargo,memoffset,0.9.1,MIT,other-target,archive-notice,https://crates.io/crates/memoffset/0.9.1
+Cargo,mime,0.3.18,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/mime/0.3.18
+Cargo,miniz_oxide,0.8.9,MIT OR Zlib OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/miniz_oxide/0.8.9
+Cargo,miniz_oxide,0.9.1,MIT OR Zlib OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/miniz_oxide/0.9.1
+Cargo,mio,1.2.6,MIT,windows-normal,bundled-notice,https://crates.io/crates/mio/1.2.6
+Cargo,muda,0.22.3,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/muda/0.22.3
+Cargo,native-tls,0.2.18,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/native-tls/0.2.18
+Cargo,ndk,0.9.0,MIT OR Apache-2.0,other-target,manifest-only,https://crates.io/crates/ndk/0.9.0
+Cargo,ndk-context,0.1.1,MIT OR Apache-2.0,other-target,manifest-only,https://crates.io/crates/ndk-context/0.1.1
+Cargo,ndk-sys,0.6.0+11769913,MIT OR Apache-2.0,other-target,manifest-only,https://crates.io/crates/ndk-sys/0.6.0+11769913
+Cargo,new_debug_unreachable,1.0.6,MIT,windows-normal,bundled-notice,https://crates.io/crates/new_debug_unreachable/1.0.6
+Cargo,num-conv,0.2.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/num-conv/0.2.2
+Cargo,num_enum,0.7.6,BSD-3-Clause OR MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/num_enum/0.7.6
+Cargo,num_enum_derive,0.7.6,BSD-3-Clause OR MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/num_enum_derive/0.7.6
+Cargo,objc2,0.6.5,MIT,other-target,manifest-only,https://crates.io/crates/objc2/0.6.5
+Cargo,objc2-app-kit,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-app-kit/0.3.2
+Cargo,objc2-cloud-kit,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-cloud-kit/0.3.2
+Cargo,objc2-core-data,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-data/0.3.2
+Cargo,objc2-core-foundation,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-foundation/0.3.2
+Cargo,objc2-core-graphics,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-graphics/0.3.2
+Cargo,objc2-core-image,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-image/0.3.2
+Cargo,objc2-core-location,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-location/0.3.2
+Cargo,objc2-core-text,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-core-text/0.3.2
+Cargo,objc2-encode,4.1.0,MIT,other-target,manifest-only,https://crates.io/crates/objc2-encode/4.1.0
+Cargo,objc2-exception-helper,0.1.1,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-exception-helper/0.1.1
+Cargo,objc2-foundation,0.3.2,MIT,other-target,manifest-only,https://crates.io/crates/objc2-foundation/0.3.2
+Cargo,objc2-io-surface,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-io-surface/0.3.2
+Cargo,objc2-quartz-core,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-quartz-core/0.3.2
+Cargo,objc2-ui-kit,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-ui-kit/0.3.2
+Cargo,objc2-user-notifications,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-user-notifications/0.3.2
+Cargo,objc2-web-kit,0.3.2,Zlib OR Apache-2.0 OR MIT,other-target,manifest-only,https://crates.io/crates/objc2-web-kit/0.3.2
+Cargo,once_cell,1.21.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/once_cell/1.21.4
+Cargo,openssl,0.10.82,Apache-2.0,other-target,archive-notice,https://crates.io/crates/openssl/0.10.82
+Cargo,openssl-macros,0.1.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/openssl-macros/0.1.2
+Cargo,openssl-probe,0.2.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/openssl-probe/0.2.2
+Cargo,openssl-sys,0.9.118,MIT,other-target,archive-notice,https://crates.io/crates/openssl-sys/0.9.118
+Cargo,option-ext,0.2.0,MPL-2.0,windows-normal,bundled-notice,https://crates.io/crates/option-ext/0.2.0
+Cargo,ordered-stream,0.2.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/ordered-stream/0.2.0
+Cargo,pango,0.22.9,MIT,other-target,archive-notice,https://crates.io/crates/pango/0.22.9
+Cargo,pango-sys,0.22.11,MIT,other-target,archive-notice,https://crates.io/crates/pango-sys/0.22.11
+Cargo,parking,2.2.1,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/parking/2.2.1
+Cargo,parking_lot,0.12.5,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/parking_lot/0.12.5
+Cargo,parking_lot_core,0.9.12,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/parking_lot_core/0.9.12
+Cargo,percent-encoding,2.3.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/percent-encoding/2.3.2
+Cargo,phf,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/phf/0.14.0
+Cargo,phf_codegen,0.14.0,MIT,windows-build-only,bundled-notice,https://crates.io/crates/phf_codegen/0.14.0
+Cargo,phf_generator,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/phf_generator/0.14.0
+Cargo,phf_macros,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/phf_macros/0.14.0
+Cargo,phf_shared,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/phf_shared/0.14.0
+Cargo,pin-project-lite,0.2.19,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/pin-project-lite/0.2.19
+Cargo,piper,0.2.5,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/piper/0.2.5
+Cargo,pkg-config,0.3.34,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/pkg-config/0.3.34
+Cargo,plist,1.10.5,MIT,windows-normal,bundled-notice,https://crates.io/crates/plist/1.10.5
+Cargo,png,0.18.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/png/0.18.1
+Cargo,polling,3.12.0,Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/polling/3.12.0
+Cargo,potential_utf,0.1.6,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/potential_utf/0.1.6
+Cargo,powerfmt,0.2.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/powerfmt/0.2.1
+Cargo,precomputed-hash,0.1.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/precomputed-hash/0.1.1
+Cargo,proc-macro-crate,3.5.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/proc-macro-crate/3.5.0
+Cargo,proc-macro2,1.0.107,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/proc-macro2/1.0.107
+Cargo,quick-xml,0.42.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/quick-xml/0.42.0
+Cargo,quote,1.0.47,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/quote/1.0.47
+Cargo,r-efi,5.3.0,MIT OR Apache-2.0 OR LGPL-2.1-or-later,other-target,manifest-only,https://crates.io/crates/r-efi/5.3.0
+Cargo,r-efi,7.2.0,MIT OR Apache-2.0 OR LGPL-2.1-or-later,other-target,manifest-only,https://crates.io/crates/r-efi/7.2.0
+Cargo,raw-window-handle,0.6.2,MIT OR Apache-2.0 OR Zlib,windows-normal,bundled-notice,https://crates.io/crates/raw-window-handle/0.6.2
+Cargo,redox_syscall,0.5.18,MIT,other-target,archive-notice,https://crates.io/crates/redox_syscall/0.5.18
+Cargo,redox_users,0.5.3,MIT,other-target,archive-notice,https://crates.io/crates/redox_users/0.5.3
+Cargo,regex,1.13.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/regex/1.13.2
+Cargo,regex-automata,0.4.19,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/regex-automata/0.4.19
+Cargo,regex-syntax,0.8.12,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/regex-syntax/0.8.12
+Cargo,reqwest,0.13.5,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/reqwest/0.13.5
+Cargo,rustc-hash,2.1.5,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/rustc-hash/2.1.5
+Cargo,rustc_version,0.4.1,MIT OR Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/rustc_version/0.4.1
+Cargo,rustix,1.1.6,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/rustix/1.1.6
+Cargo,rustls-pki-types,1.16.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/rustls-pki-types/1.16.0
+Cargo,rustversion,1.0.23,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/rustversion/1.0.23
+Cargo,same-file,1.0.6,Unlicense/MIT,windows-normal,bundled-notice,https://crates.io/crates/same-file/1.0.6
+Cargo,schannel,0.1.31,MIT,windows-normal,bundled-notice,https://crates.io/crates/schannel/0.1.31
+Cargo,schemars,0.8.22,MIT,windows-normal,bundled-notice,https://crates.io/crates/schemars/0.8.22
+Cargo,schemars_derive,0.8.22,MIT,windows-normal,bundled-notice,https://crates.io/crates/schemars_derive/0.8.22
+Cargo,scopeguard,1.2.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/scopeguard/1.2.0
+Cargo,security-framework,3.7.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/security-framework/3.7.0
+Cargo,security-framework-sys,2.17.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/security-framework-sys/2.17.0
+Cargo,selectors,0.41.0,MPL-2.0,windows-normal,bundled-upstream-notice,https://crates.io/crates/selectors/0.41.0
+Cargo,semver,1.0.28,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/semver/1.0.28
+Cargo,serde,1.0.230,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde/1.0.230
+Cargo,serde-untagged,0.1.9,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde-untagged/0.1.9
+Cargo,serde_core,1.0.230,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_core/1.0.230
+Cargo,serde_derive,1.0.230,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_derive/1.0.230
+Cargo,serde_derive_internals,0.29.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_derive_internals/0.29.1
+Cargo,serde_json,1.0.157,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_json/1.0.157
+Cargo,serde_repr,0.1.21,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_repr/0.1.21
+Cargo,serde_spanned,1.1.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_spanned/1.1.3
+Cargo,serde_with,3.25.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_with/3.25.0
+Cargo,serde_with_macros,3.25.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serde_with_macros/3.25.0
+Cargo,serialize-to-javascript,0.1.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serialize-to-javascript/0.1.2
+Cargo,serialize-to-javascript-impl,0.1.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/serialize-to-javascript-impl/0.1.2
+Cargo,servo_arc,0.5.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/servo_arc/0.5.0
+Cargo,sha2,0.11.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/sha2/0.11.3
+Cargo,shlex,2.0.1,MIT OR Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/shlex/2.0.1
+Cargo,signal-hook-registry,1.4.9,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/signal-hook-registry/1.4.9
+Cargo,simd-adler32,0.3.10,MIT,windows-normal,bundled-notice,https://crates.io/crates/simd-adler32/0.3.10
+Cargo,siphasher,1.0.5,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/siphasher/1.0.5
+Cargo,slab,0.4.12,MIT,windows-normal,bundled-notice,https://crates.io/crates/slab/0.4.12
+Cargo,smallvec,1.16.6,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/smallvec/1.16.6
+Cargo,socket2,0.6.7,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/socket2/0.6.7
+Cargo,soup3,0.9.0,MIT,other-target,archive-notice,https://crates.io/crates/soup3/0.9.0
+Cargo,soup3-sys,0.9.0,MIT,other-target,archive-notice,https://crates.io/crates/soup3-sys/0.9.0
+Cargo,stable_deref_trait,1.2.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/stable_deref_trait/1.2.1
+Cargo,static_vcruntime,3.0.0,MIT OR Apache-2.0 OR Zlib,windows-build-only,bundled-notice,https://crates.io/crates/static_vcruntime/3.0.0
+Cargo,string_cache,0.11.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/string_cache/0.11.0
+Cargo,string_cache_codegen,0.11.2,MIT OR Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/string_cache_codegen/0.11.2
+Cargo,strsim,0.11.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/strsim/0.11.1
+Cargo,swift-rs,1.0.9,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/swift-rs/1.0.9
+Cargo,syn,2.0.119,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/syn/2.0.119
+Cargo,syn,3.0.10,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/syn/3.0.10
+Cargo,sync_wrapper,1.0.3,Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/sync_wrapper/1.0.3
+Cargo,synstructure,0.14.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/synstructure/0.14.0
+Cargo,system-configuration,0.8.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/system-configuration/0.8.0
+Cargo,system-configuration-sys,0.6.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/system-configuration-sys/0.6.0
+Cargo,system-deps,7.0.8,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/system-deps/7.0.8
+Cargo,system-deps,9.0.1,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/system-deps/9.0.1
+Cargo,tao,0.38.0,Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/tao/0.38.0
+Cargo,tao-macros,0.1.4,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/tao-macros/0.1.4
+Cargo,target-lexicon,0.13.5,Apache-2.0 WITH LLVM-exception,other-target,archive-notice,https://crates.io/crates/target-lexicon/0.13.5
+Cargo,tauri,2.13.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri/2.13.1
+Cargo,tauri-build,2.8.1,Apache-2.0 OR MIT,windows-build-only,bundled-notice,https://crates.io/crates/tauri-build/2.8.1
+Cargo,tauri-codegen,2.8.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-codegen/2.8.1
+Cargo,tauri-macros,2.8.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-macros/2.8.1
+Cargo,tauri-plugin-single-instance,2.5.5,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-plugin-single-instance/2.5.5
+Cargo,tauri-runtime,2.13.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-runtime/2.13.1
+Cargo,tauri-runtime-wry,2.14.0,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-runtime-wry/2.14.0
+Cargo,tauri-utils,2.11.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/tauri-utils/2.11.1
+Cargo,tauri-winres,0.3.7,MIT,windows-build-only,bundled-notice,https://crates.io/crates/tauri-winres/0.3.7
+Cargo,tempfile,3.27.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/tempfile/3.27.0
+Cargo,tendril,0.5.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/tendril/0.5.1
+Cargo,thiserror,1.0.69,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/thiserror/1.0.69
+Cargo,thiserror,2.0.21,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/thiserror/2.0.21
+Cargo,thiserror-impl,1.0.69,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/thiserror-impl/1.0.69
+Cargo,thiserror-impl,2.0.21,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/thiserror-impl/2.0.21
+Cargo,time,0.3.55,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/time/0.3.55
+Cargo,time-core,0.1.9,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/time-core/0.1.9
+Cargo,time-macros,0.2.32,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/time-macros/0.2.32
+Cargo,tinystr,0.8.5,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/tinystr/0.8.5
+Cargo,tokio,1.54.2,MIT,windows-normal,bundled-notice,https://crates.io/crates/tokio/1.54.2
+Cargo,tokio-macros,2.7.2,MIT,windows-normal,bundled-notice,https://crates.io/crates/tokio-macros/2.7.2
+Cargo,tokio-native-tls,0.3.1,MIT,windows-normal,bundled-notice,https://crates.io/crates/tokio-native-tls/0.3.1
+Cargo,tokio-util,0.7.20,MIT,windows-normal,bundled-notice,https://crates.io/crates/tokio-util/0.7.20
+Cargo,toml,1.2.3+spec-1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/toml/1.2.3+spec-1.1.0
+Cargo,toml_datetime,1.1.3+spec-1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/toml_datetime/1.1.3+spec-1.1.0
+Cargo,toml_edit,0.25.22+spec-1.1.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/toml_edit/0.25.22+spec-1.1.0
+Cargo,toml_parser,1.1.7+spec-1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/toml_parser/1.1.7+spec-1.1.0
+Cargo,toml_writer,1.2.0+spec-1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/toml_writer/1.2.0+spec-1.1.0
+Cargo,tower,0.5.3,MIT,windows-normal,bundled-notice,https://crates.io/crates/tower/0.5.3
+Cargo,tower-http,0.6.11,MIT,windows-normal,bundled-notice,https://crates.io/crates/tower-http/0.6.11
+Cargo,tower-layer,0.3.3,MIT,windows-normal,bundled-notice,https://crates.io/crates/tower-layer/0.3.3
+Cargo,tower-service,0.3.3,MIT,windows-normal,bundled-notice,https://crates.io/crates/tower-service/0.3.3
+Cargo,tracing,0.1.45,MIT,windows-normal,bundled-notice,https://crates.io/crates/tracing/0.1.45
+Cargo,tracing-attributes,0.1.32,MIT,windows-normal,bundled-notice,https://crates.io/crates/tracing-attributes/0.1.32
+Cargo,tracing-core,0.1.37,MIT,windows-normal,bundled-notice,https://crates.io/crates/tracing-core/0.1.37
+Cargo,tray-icon,0.27.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/tray-icon/0.27.0
+Cargo,try-lock,0.2.5,MIT,windows-normal,bundled-notice,https://crates.io/crates/try-lock/0.2.5
+Cargo,typeid,1.0.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/typeid/1.0.3
+Cargo,typenum,1.20.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/typenum/1.20.1
+Cargo,uds_windows,1.2.1,MIT,other-target,archive-notice,https://crates.io/crates/uds_windows/1.2.1
+Cargo,unicode-ident,1.0.27,(MIT OR Apache-2.0) AND Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/unicode-ident/1.0.27
+Cargo,unicode-segmentation,1.14.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/unicode-segmentation/1.14.0
+Cargo,url,2.5.9,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/url/2.5.9
+Cargo,urlpattern,0.6.0,MIT,windows-normal,bundled-notice,https://crates.io/crates/urlpattern/0.6.0
+Cargo,utf8_iter,1.1.0,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/utf8_iter/1.1.0
+Cargo,utf_types,1.0.0,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/utf_types/1.0.0
+Cargo,uuid,1.29.3,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/uuid/1.29.3
+Cargo,vcpkg,0.2.15,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/vcpkg/0.2.15
+Cargo,version-compare,0.2.2,MIT,other-target,archive-notice,https://crates.io/crates/version-compare/0.2.2
+Cargo,version_check,0.9.5,MIT/Apache-2.0,windows-build-only,bundled-notice,https://crates.io/crates/version_check/0.9.5
+Cargo,vswhom,0.1.0,MIT,windows-build-only,bundled-notice,https://crates.io/crates/vswhom/0.1.0
+Cargo,vswhom-sys,0.1.3,MIT,windows-build-only,bundled-notice,https://crates.io/crates/vswhom-sys/0.1.3
+Cargo,walkdir,2.5.1,Unlicense/MIT,windows-normal,bundled-notice,https://crates.io/crates/walkdir/2.5.1
+Cargo,want,0.3.2,MIT,windows-normal,bundled-notice,https://crates.io/crates/want/0.3.2
+Cargo,wasi,0.11.1+wasi-snapshot-preview1,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/wasi/0.11.1+wasi-snapshot-preview1
+Cargo,wasip2,1.0.4+wasi-0.2.12,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/wasip2/1.0.4+wasi-0.2.12
+Cargo,wasm-bindgen,0.2.130,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-bindgen/0.2.130
+Cargo,wasm-bindgen-futures,0.4.80,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-bindgen-futures/0.4.80
+Cargo,wasm-bindgen-macro,0.2.130,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-bindgen-macro/0.2.130
+Cargo,wasm-bindgen-macro-support,0.2.130,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-bindgen-macro-support/0.2.130
+Cargo,wasm-bindgen-shared,0.2.130,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-bindgen-shared/0.2.130
+Cargo,wasm-streams,0.5.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/wasm-streams/0.5.0
+Cargo,web-sys,0.3.107,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/web-sys/0.3.107
+Cargo,web-time,1.1.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/web-time/1.1.0
+Cargo,web_atoms,0.3.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/web_atoms/0.3.0
+Cargo,webkit2gtk,3.1.0,MIT,other-target,archive-notice,https://crates.io/crates/webkit2gtk/3.1.0
+Cargo,webkit2gtk-sys,3.1.0,MIT,other-target,archive-notice,https://crates.io/crates/webkit2gtk-sys/3.1.0
+Cargo,webview2-com,0.39.1,MIT,windows-normal,bundled-upstream-notice,https://crates.io/crates/webview2-com/0.39.1
+Cargo,webview2-com-macros,0.8.1,MIT,windows-normal,bundled-upstream-notice,https://crates.io/crates/webview2-com-macros/0.8.1
+Cargo,webview2-com-sys,0.39.1,MIT,windows-normal,bundled-upstream-notice,https://crates.io/crates/webview2-com-sys/0.39.1
+Cargo,winapi,0.3.9,MIT/Apache-2.0,other-target,archive-notice,https://crates.io/crates/winapi/0.3.9
+Cargo,winapi-i686-pc-windows-gnu,0.4.0,MIT/Apache-2.0,other-target,manifest-only,https://crates.io/crates/winapi-i686-pc-windows-gnu/0.4.0
+Cargo,winapi-util,0.1.11,Unlicense OR MIT,windows-normal,bundled-notice,https://crates.io/crates/winapi-util/0.1.11
+Cargo,winapi-x86_64-pc-windows-gnu,0.4.0,MIT/Apache-2.0,other-target,manifest-only,https://crates.io/crates/winapi-x86_64-pc-windows-gnu/0.4.0
+Cargo,window-vibrancy,0.8.1,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/window-vibrancy/0.8.1
+Cargo,windows,0.62.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows/0.62.2
+Cargo,windows-collections,0.3.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-collections/0.3.2
+Cargo,windows-core,0.62.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-core/0.62.2
+Cargo,windows-future,0.3.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-future/0.3.2
+Cargo,windows-implement,0.60.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-implement/0.60.2
+Cargo,windows-interface,0.59.3,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-interface/0.59.3
+Cargo,windows-link,0.2.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-link/0.2.1
+Cargo,windows-link,0.101.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-link/0.101.0
+Cargo,windows-numerics,0.3.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-numerics/0.3.1
+Cargo,windows-registry,0.101.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-registry/0.101.0
+Cargo,windows-result,0.4.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-result/0.4.1
+Cargo,windows-result,0.101.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-result/0.101.0
+Cargo,windows-strings,0.5.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-strings/0.5.1
+Cargo,windows-strings,0.101.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-strings/0.101.0
+Cargo,windows-sys,0.45.0,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows-sys/0.45.0
+Cargo,windows-sys,0.61.2,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-sys/0.61.2
+Cargo,windows-sys,0.101.0,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-sys/0.101.0
+Cargo,windows-targets,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows-targets/0.42.2
+Cargo,windows-threading,0.2.1,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-threading/0.2.1
+Cargo,windows-version,0.1.7,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/windows-version/0.1.7
+Cargo,windows_aarch64_gnullvm,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_aarch64_gnullvm/0.42.2
+Cargo,windows_aarch64_msvc,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_aarch64_msvc/0.42.2
+Cargo,windows_i686_gnu,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_i686_gnu/0.42.2
+Cargo,windows_i686_msvc,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_i686_msvc/0.42.2
+Cargo,windows_x86_64_gnu,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_x86_64_gnu/0.42.2
+Cargo,windows_x86_64_gnullvm,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_x86_64_gnullvm/0.42.2
+Cargo,windows_x86_64_msvc,0.42.2,MIT OR Apache-2.0,other-target,archive-notice,https://crates.io/crates/windows_x86_64_msvc/0.42.2
+Cargo,winnow,1.0.5,MIT,windows-normal,bundled-notice,https://crates.io/crates/winnow/1.0.5
+Cargo,winreg,0.56.0,MIT,windows-build-only,bundled-notice,https://crates.io/crates/winreg/0.56.0
+Cargo,wit-bindgen,0.57.1,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,other-target,archive-notice,https://crates.io/crates/wit-bindgen/0.57.1
+Cargo,wmi,0.18.4,MIT OR Apache-2.0,windows-normal,bundled-notice,https://crates.io/crates/wmi/0.18.4
+Cargo,writeable,0.6.4,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/writeable/0.6.4
+Cargo,wry,0.58.2,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/wry/0.58.2
+Cargo,x11,2.21.0,MIT,other-target,archive-notice,https://crates.io/crates/x11/2.21.0
+Cargo,x11-dl,2.21.0,MIT,other-target,archive-notice,https://crates.io/crates/x11-dl/2.21.0
+Cargo,yoke,0.8.4,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/yoke/0.8.4
+Cargo,yoke-derive,0.8.4,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/yoke-derive/0.8.4
+Cargo,zbus,5.19.0,MIT,other-target,archive-notice,https://crates.io/crates/zbus/5.19.0
+Cargo,zbus_macros,5.19.0,MIT,other-target,archive-notice,https://crates.io/crates/zbus_macros/5.19.0
+Cargo,zbus_names,4.3.5,MIT,other-target,archive-notice,https://crates.io/crates/zbus_names/4.3.5
+Cargo,zcheapstr,1.4.0,MIT,other-target,archive-notice,https://crates.io/crates/zcheapstr/1.4.0
+Cargo,zerofrom,0.1.8,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/zerofrom/0.1.8
+Cargo,zerofrom-derive,0.1.8,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/zerofrom-derive/0.1.8
+Cargo,zeroize,1.9.2,Apache-2.0 OR MIT,windows-normal,bundled-notice,https://crates.io/crates/zeroize/1.9.2
+Cargo,zerotrie,0.2.5,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/zerotrie/0.2.5
+Cargo,zerovec,0.11.9,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/zerovec/0.11.9
+Cargo,zerovec-derive,0.11.7,Unicode-3.0,windows-normal,bundled-notice,https://crates.io/crates/zerovec-derive/0.11.7
+Cargo,zlib-rs,0.6.10,Zlib,windows-normal,bundled-notice,https://crates.io/crates/zlib-rs/0.6.10
+Cargo,zmij,1.0.23,MIT,windows-normal,bundled-notice,https://crates.io/crates/zmij/1.0.23
+Cargo,zvariant,5.15.1,MIT,other-target,archive-notice,https://crates.io/crates/zvariant/5.15.1
+Cargo,zvariant_derive,5.15.1,MIT,other-target,archive-notice,https://crates.io/crates/zvariant_derive/5.15.1
+Cargo,zvariant_utils,4.2.0,MIT,other-target,archive-notice,https://crates.io/crates/zvariant_utils/4.2.0
+npm,@babel/code-frame,7.29.20,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@babel/code-frame/v/7.29.20
+npm,@babel/helper-validator-identifier,7.29.20,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@babel/helper-validator-identifier/v/7.29.20
+npm,@babel/runtime,7.29.20,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@babel/runtime/v/7.29.20
+npm,@exodus/bytes,1.16.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@exodus/bytes/v/1.16.0
+npm,@fontsource-variable/pretendard,5.2.2,OFL-1.1,ui-runtime,bundled-notice,https://www.npmjs.com/package/@fontsource-variable/pretendard/v/5.2.2
+npm,@jridgewell/resolve-uri,3.1.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@jridgewell/resolve-uri/v/3.1.3
+npm,@jridgewell/sourcemap-codec,1.6.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@jridgewell/sourcemap-codec/v/1.6.0
+npm,@jridgewell/trace-mapping,0.3.31,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@jridgewell/trace-mapping/v/0.3.31
+npm,@oxc-project/types,0.163.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@oxc-project/types/v/0.163.0
+npm,@rolldown/binding-android-arm-eabi,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi/v/1.5.1
+npm,@rolldown/binding-android-arm64,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-android-arm64/v/1.5.1
+npm,@rolldown/binding-darwin-arm64,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-darwin-arm64/v/1.5.1
+npm,@rolldown/binding-darwin-x64,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-darwin-x64/v/1.5.1
+npm,@rolldown/binding-freebsd-x64,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-freebsd-x64/v/1.5.1
+npm,@rolldown/binding-linux-arm-gnueabihf,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-arm-gnueabihf/v/1.5.1
+npm,@rolldown/binding-linux-arm64-gnu,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-arm64-gnu/v/1.5.1
+npm,@rolldown/binding-linux-arm64-musl,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-arm64-musl/v/1.5.1
+npm,@rolldown/binding-linux-ppc64-gnu,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-ppc64-gnu/v/1.5.1
+npm,@rolldown/binding-linux-s390x-gnu,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-s390x-gnu/v/1.5.1
+npm,@rolldown/binding-linux-x64-gnu,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-x64-gnu/v/1.5.1
+npm,@rolldown/binding-linux-x64-musl,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-linux-x64-musl/v/1.5.1
+npm,@rolldown/binding-openharmony-arm64,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-openharmony-arm64/v/1.5.1
+npm,@rolldown/binding-wasm32-wasi,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-wasm32-wasi/v/1.5.1
+npm,@rolldown/binding-win32-arm64-msvc,1.5.1,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@rolldown/binding-win32-arm64-msvc/v/1.5.1
+npm,@rolldown/binding-win32-x64-msvc,1.5.1,MIT,dev-test,metadata-only,https://www.npmjs.com/package/@rolldown/binding-win32-x64-msvc/v/1.5.1
+npm,@rolldown/pluginutils,1.1.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@rolldown/pluginutils/v/1.1.2
+npm,@tauri-apps/api,2.13.0,Apache-2.0 OR MIT,ui-runtime,bundled-notice,https://www.npmjs.com/package/@tauri-apps/api/v/2.13.0
+npm,@tauri-apps/cli,2.13.1,Apache-2.0 OR MIT,dev-test,installed-notice,https://www.npmjs.com/package/@tauri-apps/cli/v/2.13.1
+npm,@tauri-apps/cli-darwin-arm64,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-darwin-arm64/v/2.13.1
+npm,@tauri-apps/cli-darwin-x64,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-darwin-x64/v/2.13.1
+npm,@tauri-apps/cli-linux-arm-gnueabihf,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-arm-gnueabihf/v/2.13.1
+npm,@tauri-apps/cli-linux-arm64-gnu,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-arm64-gnu/v/2.13.1
+npm,@tauri-apps/cli-linux-arm64-musl,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-arm64-musl/v/2.13.1
+npm,@tauri-apps/cli-linux-riscv64-gnu,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-riscv64-gnu/v/2.13.1
+npm,@tauri-apps/cli-linux-x64-gnu,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-x64-gnu/v/2.13.1
+npm,@tauri-apps/cli-linux-x64-musl,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-linux-x64-musl/v/2.13.1
+npm,@tauri-apps/cli-win32-arm64-msvc,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-win32-arm64-msvc/v/2.13.1
+npm,@tauri-apps/cli-win32-ia32-msvc,2.13.1,Apache-2.0 OR MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/@tauri-apps/cli-win32-ia32-msvc/v/2.13.1
+npm,@tauri-apps/cli-win32-x64-msvc,2.13.1,Apache-2.0 OR MIT,dev-test,metadata-only,https://www.npmjs.com/package/@tauri-apps/cli-win32-x64-msvc/v/2.13.1
+npm,@testing-library/dom,10.4.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@testing-library/dom/v/10.4.2
+npm,@testing-library/react,16.3.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@testing-library/react/v/16.3.3
+npm,@testing-library/user-event,14.6.15,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@testing-library/user-event/v/14.6.15
+npm,@types/aria-query,5.0.4,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/aria-query/v/5.0.4
+npm,@types/chai,5.2.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/chai/v/5.2.3
+npm,@types/deep-eql,4.0.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/deep-eql/v/4.0.2
+npm,@types/estree,1.0.11,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/estree/v/1.0.11
+npm,@types/node,26.6.12,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/node/v/26.6.12
+npm,@types/react,19.3.4,MIT,types-only,installed-notice,https://www.npmjs.com/package/@types/react/v/19.3.4
+npm,@types/react-dom,19.3.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@types/react-dom/v/19.3.0
+npm,@typescript/typescript-aix-ppc64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-aix-ppc64/v/7.0.2
+npm,@typescript/typescript-darwin-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-darwin-arm64/v/7.0.2
+npm,@typescript/typescript-darwin-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-darwin-x64/v/7.0.2
+npm,@typescript/typescript-freebsd-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-freebsd-arm64/v/7.0.2
+npm,@typescript/typescript-freebsd-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-freebsd-x64/v/7.0.2
+npm,@typescript/typescript-linux-arm,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-arm/v/7.0.2
+npm,@typescript/typescript-linux-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-arm64/v/7.0.2
+npm,@typescript/typescript-linux-loong64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-loong64/v/7.0.2
+npm,@typescript/typescript-linux-mips64el,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-mips64el/v/7.0.2
+npm,@typescript/typescript-linux-ppc64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-ppc64/v/7.0.2
+npm,@typescript/typescript-linux-riscv64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-riscv64/v/7.0.2
+npm,@typescript/typescript-linux-s390x,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-s390x/v/7.0.2
+npm,@typescript/typescript-linux-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-linux-x64/v/7.0.2
+npm,@typescript/typescript-netbsd-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-netbsd-arm64/v/7.0.2
+npm,@typescript/typescript-netbsd-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-netbsd-x64/v/7.0.2
+npm,@typescript/typescript-openbsd-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-openbsd-arm64/v/7.0.2
+npm,@typescript/typescript-openbsd-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-openbsd-x64/v/7.0.2
+npm,@typescript/typescript-sunos-x64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-sunos-x64/v/7.0.2
+npm,@typescript/typescript-win32-arm64,7.0.2,Apache-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/@typescript/typescript-win32-arm64/v/7.0.2
+npm,@typescript/typescript-win32-x64,7.0.2,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/@typescript/typescript-win32-x64/v/7.0.2
+npm,@vitejs/plugin-react,6.3.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@vitejs/plugin-react/v/6.3.1
+npm,@vitest/mocker,5.1.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@vitest/mocker/v/5.1.2
+npm,@vitest/spy,5.1.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/@vitest/spy/v/5.1.2
+npm,ansi-regex,5.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/ansi-regex/v/5.0.1
+npm,ansi-styles,5.2.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/ansi-styles/v/5.2.0
+npm,aria-query,5.3.0,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/aria-query/v/5.3.0
+npm,assertion-error,2.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/assertion-error/v/2.0.1
+npm,bcp-47,3.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/bcp-47/v/3.0.1
+npm,bcp-47-match,3.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/bcp-47-match/v/3.0.0
+npm,chai,6.3.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/chai/v/6.3.0
+npm,character-entities,2.0.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/character-entities/v/2.0.2
+npm,csstype,3.2.4,MIT,types-only,installed-notice,https://www.npmjs.com/package/csstype/v/3.2.4
+npm,data-urls,8.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/data-urls/v/8.0.0
+npm,decimal.js,10.6.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/decimal.js/v/10.6.0
+npm,dequal,2.0.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/dequal/v/2.0.3
+npm,detect-libc,2.1.2,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/detect-libc/v/2.1.2
+npm,dom-accessibility-api,0.5.16,MIT,dev-test,installed-notice,https://www.npmjs.com/package/dom-accessibility-api/v/0.5.16
+npm,entities,9.0.0,BSD-2-Clause,dev-test,installed-notice,https://www.npmjs.com/package/entities/v/9.0.0
+npm,es-module-lexer,2.3.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/es-module-lexer/v/2.3.2
+npm,estree-walker,3.0.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/estree-walker/v/3.0.3
+npm,expect-type,1.4.0,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/expect-type/v/1.4.0
+npm,fdir,6.5.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/fdir/v/6.5.0
+npm,fsevents,2.3.3,MIT,optional-uninstalled,registry-only,https://www.npmjs.com/package/fsevents/v/2.3.3
+npm,html-encoding-sniffer,7.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/html-encoding-sniffer/v/7.0.0
+npm,is-alphabetical,2.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/is-alphabetical/v/2.0.1
+npm,is-alphanumerical,2.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/is-alphanumerical/v/2.0.1
+npm,is-decimal,2.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/is-decimal/v/2.0.1
+npm,is-potential-custom-element-name,1.0.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/is-potential-custom-element-name/v/1.0.1
+npm,js-tokens,4.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/js-tokens/v/4.0.0
+npm,jsdom,31.3.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/jsdom/v/31.3.0
+npm,lightningcss,1.33.0,MPL-2.0,dev-test,installed-notice,https://www.npmjs.com/package/lightningcss/v/1.33.0
+npm,lightningcss-android-arm64,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-android-arm64/v/1.33.0
+npm,lightningcss-darwin-arm64,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-darwin-arm64/v/1.33.0
+npm,lightningcss-darwin-x64,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-darwin-x64/v/1.33.0
+npm,lightningcss-freebsd-x64,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-freebsd-x64/v/1.33.0
+npm,lightningcss-linux-arm-gnueabihf,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-linux-arm-gnueabihf/v/1.33.0
+npm,lightningcss-linux-arm64-gnu,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-linux-arm64-gnu/v/1.33.0
+npm,lightningcss-linux-arm64-musl,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-linux-arm64-musl/v/1.33.0
+npm,lightningcss-linux-x64-gnu,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-linux-x64-gnu/v/1.33.0
+npm,lightningcss-linux-x64-musl,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-linux-x64-musl/v/1.33.0
+npm,lightningcss-win32-arm64-msvc,1.33.0,MPL-2.0,optional-uninstalled,registry-only,https://www.npmjs.com/package/lightningcss-win32-arm64-msvc/v/1.33.0
+npm,lightningcss-win32-x64-msvc,1.33.0,MPL-2.0,dev-test,installed-notice,https://www.npmjs.com/package/lightningcss-win32-x64-msvc/v/1.33.0
+npm,lru-cache,11.6.0,BlueOak-1.0.0,dev-test,installed-notice,https://www.npmjs.com/package/lru-cache/v/11.6.0
+npm,lucide-react,1.93.0,ISC,ui-runtime,bundled-notice,https://www.npmjs.com/package/lucide-react/v/1.93.0
+npm,lz-string,1.5.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/lz-string/v/1.5.0
+npm,magic-string,1.5.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/magic-string/v/1.5.1
+npm,nanoid,3.3.20,MIT,dev-test,installed-notice,https://www.npmjs.com/package/nanoid/v/3.3.20
+npm,napi-windows-process-start-time,0.1.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/napi-windows-process-start-time/v/0.1.0
+npm,obug,3.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/obug/v/3.0.0
+npm,parse5,8.1.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/parse5/v/8.1.1
+npm,parse5-parser-stream,8.1.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/parse5-parser-stream/v/8.1.1
+npm,picocolors,1.1.1,ISC,dev-test,installed-notice,https://www.npmjs.com/package/picocolors/v/1.1.1
+npm,picomatch,4.0.7,MIT,dev-test,installed-notice,https://www.npmjs.com/package/picomatch/v/4.0.7
+npm,postcss,8.5.35,MIT,dev-test,installed-notice,https://www.npmjs.com/package/postcss/v/8.5.35
+npm,prettier,3.10.3,MIT,dev-test,installed-notice,https://www.npmjs.com/package/prettier/v/3.10.3
+npm,pretty-format,27.5.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/pretty-format/v/27.5.1
+npm,punycode,2.3.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/punycode/v/2.3.1
+npm,react,19.3.1,MIT,ui-runtime,bundled-notice,https://www.npmjs.com/package/react/v/19.3.1
+npm,react-dom,19.3.1,MIT,ui-runtime,bundled-notice,https://www.npmjs.com/package/react-dom/v/19.3.1
+npm,react-is,17.0.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/react-is/v/17.0.2
+npm,rolldown,1.5.1,MIT,ui-build,bundled-notice,https://www.npmjs.com/package/rolldown/v/1.5.1
+npm,saxes,6.0.0,ISC,dev-test,metadata-only,https://www.npmjs.com/package/saxes/v/6.0.0
+npm,scheduler,0.28.0,MIT,ui-runtime,bundled-notice,https://www.npmjs.com/package/scheduler/v/0.28.0
+npm,source-map-js,1.3.0,BSD-3-Clause,dev-test,installed-notice,https://www.npmjs.com/package/source-map-js/v/1.3.0
+npm,std-env,4.3.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/std-env/v/4.3.0
+npm,tinybench,6.2.5,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tinybench/v/6.2.5
+npm,tinyexec,1.5.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tinyexec/v/1.5.1
+npm,tinyglobby,0.2.17,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tinyglobby/v/0.2.17
+npm,tldts,7.6.9,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tldts/v/7.6.9
+npm,tldts-core,7.6.9,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tldts-core/v/7.6.9
+npm,tough-cookie,6.1.1,BSD-3-Clause,dev-test,installed-notice,https://www.npmjs.com/package/tough-cookie/v/6.1.1
+npm,tr46,7.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/tr46/v/7.0.0
+npm,typescript,7.0.2,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/typescript/v/7.0.2
+npm,undici,8.14.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/undici/v/8.14.1
+npm,undici-types,8.9.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/undici-types/v/8.9.0
+npm,vite,8.4.4,MIT,ui-build,bundled-notice,https://www.npmjs.com/package/vite/v/8.4.4
+npm,vitest,5.1.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/vitest/v/5.1.2
+npm,w3c-xmlserializer,6.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/w3c-xmlserializer/v/6.0.0
+npm,webidl-conversions,8.0.1,BSD-2-Clause,dev-test,installed-notice,https://www.npmjs.com/package/webidl-conversions/v/8.0.1
+npm,whatwg-mimetype,5.0.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/whatwg-mimetype/v/5.0.0
+npm,whatwg-url,17.3.2,MIT,dev-test,installed-notice,https://www.npmjs.com/package/whatwg-url/v/17.3.2
+npm,why-is-node-running,3.2.1,MIT,dev-test,installed-notice,https://www.npmjs.com/package/why-is-node-running/v/3.2.1
+npm,xml-name-validator,5.0.0,Apache-2.0,dev-test,installed-notice,https://www.npmjs.com/package/xml-name-validator/v/5.0.0
+npm,xmlchars,2.2.0,MIT,dev-test,installed-notice,https://www.npmjs.com/package/xmlchars/v/2.2.0

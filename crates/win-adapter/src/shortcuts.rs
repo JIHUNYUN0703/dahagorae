@@ -2,8 +2,9 @@ use crate::{
     portable,
     system::{pc, system_dir, wide},
 };
-use dahagorae_core::drivers::DriverLink;
+use dahagorae_core::{catalog, drivers::DriverLink};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use windows::{
     Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
     core::{PCWSTR, w},
@@ -21,12 +22,37 @@ pub enum Shortcut {
     Whale,
     BandiView,
     Bandizip,
+    Terms(String),
 }
 
 pub fn open(target: Shortcut) -> Result<(), &'static str> {
     let system = system_dir()?;
     let (file, args) = destination(target, &system)?;
     launch(&file, args.as_deref(), &wide(system))
+}
+
+// IPC supplies a built-in ID only. The webview and native opener share the
+// same compile-time list, independent of catalog.custom.json and scan results.
+fn terms_url(id: &str) -> Result<&'static str, &'static str> {
+    #[derive(Deserialize)]
+    struct Terms<'a> {
+        url: &'a str,
+    }
+    const INVALID: &str = "공식 이용 조건 주소를 확인할 수 없습니다.";
+    let app = catalog::lookup(id).ok_or(INVALID)?;
+    let terms: BTreeMap<&str, Terms<'_>> =
+        serde_json::from_str(include_str!("../../../assets/utility-terms.json"))
+            .map_err(|_| INVALID)?;
+    let url = terms.get(app.id.as_str()).ok_or(INVALID)?.url;
+    let parsed = reqwest::Url::parse(url).map_err(|_| INVALID)?;
+    if parsed.scheme() != "https"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+    {
+        return Err(INVALID);
+    }
+    Ok(url)
 }
 
 // Resolve the closed list separately so the UI-to-URL mapping can be tested
@@ -51,6 +77,7 @@ fn destination(
         Shortcut::Whale => wide("https://whale.naver.com/download/"),
         Shortcut::BandiView => wide("https://kr.bandisoft.com/bandiview/"),
         Shortcut::Bandizip => wide("https://kr.bandisoft.com/bandizip/"),
+        Shortcut::Terms(id) => wide(terms_url(&id)?),
         Shortcut::Tools => {
             let path = portable::directory().map_err(|_| "도구 폴더를 확인할 수 없습니다.")?;
             if !path.is_dir() {
@@ -99,6 +126,48 @@ fn launch(file: &[u16], args: Option<&[u16]>, cwd: &[u16]) -> Result<(), &'stati
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terms_open_only_the_bundled_official_pages_for_builtin_ids() {
+        for app in catalog::CATALOG.iter() {
+            let url = reqwest::Url::parse(terms_url(&app.id).unwrap()).unwrap();
+            assert!(matches!(
+                url.host_str().unwrap(),
+                "kr.bandisoft.com"
+                    | "www.kakao.com"
+                    | "policies.whale.naver.com"
+                    | "discord.com"
+                    | "store.steampowered.com"
+                    | "www.cpuid.com"
+                    | "download.cpuid.com"
+                    | "www.techpowerup.com"
+                    | "crystalmark.info"
+                    | "raw.githubusercontent.com"
+                    | "learn.microsoft.com"
+            ));
+            assert!(!url.path().ends_with(".exe"));
+            let target: Shortcut =
+                serde_json::from_value(serde_json::json!({"terms":app.id})).unwrap();
+            let (file, args) = destination(target, std::path::Path::new("")).unwrap();
+            assert_eq!(file, wide(url.as_str()));
+            assert!(args.is_none());
+        }
+        assert_eq!(
+            terms_url("CPUID.HWMonitor"),
+            Ok("https://download.cpuid.com/hwmonitor/hwm_readme.pdf#page=7")
+        );
+        for id in [
+            "https://example.org/",
+            "CPUID.HWMonitorPro",
+            "Example.Viewer",
+            "REALiX.HWiNFO",
+            "Valve.Steam --install",
+        ] {
+            assert!(
+                destination(Shortcut::Terms(id.to_string()), std::path::Path::new("")).is_err()
+            );
+        }
+    }
 
     #[test]
     fn download_shortcuts_are_product_pages_without_arguments() {

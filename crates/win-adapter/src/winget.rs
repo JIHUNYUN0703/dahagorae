@@ -1,15 +1,18 @@
 mod bandisoft;
 mod diagnostics;
 use crate::{
+    installer::{self, PENDING_RESTART},
     registry::{self, Registration},
     system::system_dir,
+    utilities::InstallerGuard,
 };
 use dahagorae_core::{
     catalog::WHALE_ID,
-    utility::{Action, App, Availability, InstallProgress, InstallResult, State},
+    utility::{Action, App, Availability, InstallProgress, InstallResult, InstallerReceipt, State},
 };
 use diagnostics::Output;
 use std::{
+    cmp::Ordering as VersionOrder,
     ffi::OsString,
     os::windows::ffi::OsStringExt,
     path::PathBuf,
@@ -36,7 +39,7 @@ const BAD_SOURCE: &str =
     "공식 WinGet 원본을 확인하지 못했습니다. 앱 설치 관리자와 winget 원본 상태를 확인하세요.";
 const NOT_FOUND: u32 = 0x8a150014;
 const NOT_APPLICABLE: u32 = 0x8a15002b;
-const PENDING_RESTART: u32 = 0x8a150109;
+const ALREADY_INSTALLED: u32 = 0x8a15010d;
 
 fn locate() -> Option<PathBuf> {
     // Resolve the OS-registered App Installer package for this user. Do not
@@ -118,8 +121,15 @@ fn latest_version(output: &str, id: &str) -> Option<String> {
         .filter(|s| valid_version(s))
         .map(String::from)
 }
-fn equivalent(a: &str, b: &str) -> bool {
+// Only order dotted decimal versions. Opaque versions can still match exactly.
+fn version_order(a: &str, b: &str) -> Option<VersionOrder> {
+    if a == b {
+        return Some(VersionOrder::Equal);
+    }
     fn components(s: &str) -> Option<Vec<u64>> {
+        if !s.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            return None;
+        }
         let mut parts = s
             .split('.')
             .map(str::parse)
@@ -130,10 +140,10 @@ fn equivalent(a: &str, b: &str) -> bool {
         }
         Some(parts)
     }
-    a == b
-        || components(a)
-            .zip(components(b))
-            .is_some_and(|(a, b)| a == b)
+    Some(components(a)?.cmp(&components(b)?))
+}
+fn equivalent(a: &str, b: &str) -> bool {
+    version_order(a, b) == Some(VersionOrder::Equal)
 }
 
 fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) -> Availability {
@@ -168,13 +178,34 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
         return a;
     }
     a.installed = Some(current.into());
-    if equivalent(current, &latest) {
+    let catalog_order = version_order(current, &latest);
+    if catalog_order == Some(VersionOrder::Equal) {
         a.state = State::Current;
         a.note = "WinGet 최신 버전과 일치합니다.".into();
-    } else if let Some(available) = candidate.filter(|s| valid_version(s) && *s != current) {
-        a.state = State::Update;
-        a.latest = Some(available.into());
-        a.note = "이 PC에 제공되는 업데이트가 있습니다.".into();
+        return a;
+    }
+    // The available column may be empty, leaving only the source name.
+    // Never treat an equal or lower numeric offer as an upgrade.
+    if let Some(available) = candidate.filter(|s| !s.eq_ignore_ascii_case("winget")) {
+        if !valid_version(available) {
+            return a;
+        }
+        match version_order(current, available) {
+            Some(VersionOrder::Equal | VersionOrder::Greater) => {}
+            None if catalog_order == Some(VersionOrder::Greater) => return a,
+            _ => {
+                a.state = State::Update;
+                a.latest = Some(available.into());
+                a.note = "이 PC에 제공되는 업데이트가 있습니다.".into();
+                return a;
+            }
+        }
+    }
+    if catalog_order == Some(VersionOrder::Greater) {
+        a.state = State::Installed;
+        a.note = format!(
+            "설치된 버전이 WinGet 등록 버전({latest})보다 최신입니다. 업데이트를 생략합니다."
+        );
     } else {
         a.note = "버전이 다르지만 WinGet에서 적용 가능한 업데이트를 제공하지 않습니다.".into();
     }
@@ -215,7 +246,16 @@ fn registered_name(app: &App, name: &str) -> bool {
         "OBSProject.OBSStudio" => matches!(name, "obs-studio" | "obs studio (64bit)"),
         "CPUID.CPU-Z" => name.starts_with("cpuid cpu-z"),
         "TechPowerUp.GPU-Z" => name.starts_with("techpowerup gpu-z"),
-        "REALiX.HWiNFO" => name.starts_with("hwinfo64") || name.starts_with("hwinfo® 64"),
+        // The Free installer may append its version. A simple prefix would also match PRO.
+        "CPUID.HWMonitor" => {
+            let name = name.strip_prefix("cpuid ").unwrap_or(name);
+            matches!(name, "hwmonitor" | "hwmonitor free")
+                || name.strip_prefix("hwmonitor ").is_some_and(|version| {
+                    version
+                        .split('.')
+                        .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+                })
+        }
         "CrystalDewWorld.CrystalDiskInfo" => name.starts_with("crystaldiskinfo "),
         "CrystalDewWorld.CrystalDiskMark" => name.starts_with("crystaldiskmark "),
         "Microsoft.VisualStudioCode" => matches!(
@@ -466,29 +506,40 @@ impl Winget {
         if let Err(e) = source {
             return Failed(e);
         }
-        let Some(guard) = crate::utilities::InstallerGuard::acquire() else {
+        let Some(guard) = InstallerGuard::acquire() else {
             return Stop("다른 설치가 끝나지 않았습니다.".into());
         };
         let mut cmd = self.command(&install_args(id, action));
         // Let the installer finish even if a long-running job exceeds the UI
         // deadline. Retain the install lock and don't run subsequent jobs.
+        let stopped = cancel.clone();
+        let receipt = InstallerReceipt::default();
+        let exit = receipt.clone();
         let wait = tokio::spawn(async move {
-            let result = diagnostics::run_installer(&mut cmd).await;
-            (result, guard)
-        });
-        let (output, guard) = match timeout(Duration::from_secs(1800), wait).await {
-            Ok(Ok((Ok(output), guard))) => (output, guard),
-            Err(_) => {
-                return Stop(
-                    "30분 경과 · 설치 프로그램을 종료하지 않았습니다. 완료 여부를 확인하세요."
-                        .into(),
-                );
+            if stopped.load(Ordering::Acquire) {
+                return None;
             }
-            Ok(Ok((Err(error), _))) => return Failed(diagnostics::launch_error(error)),
-            Ok(Err(_)) => return Stop("WinGet 실행 결과를 확인하지 못했습니다.".into()),
+            let result = diagnostics::run_installer(&mut cmd).await;
+            if let Ok(output) = &result {
+                installer::record_exit(&exit, output.code);
+            }
+            Some((result, guard))
+        });
+        let (output, guard) = match InstallerGuard::wait(wait, &cancel, receipt).await {
+            Ok(Some((Ok(output), guard))) => (output, guard),
+            Ok(None) => return Cancelled,
+            Err(error) => return error.into(),
+            Ok(Some((Err(diagnostics::ProcessError::Launch(error)), _))) => {
+                let code = error.raw_os_error().unwrap_or_default() as u32;
+                return installer::failure(code, diagnostics::launch_error(error));
+            }
+            Ok(Some((Err(diagnostics::ProcessError::Wait(error)), _))) => {
+                return Stop(format!(
+                    "WinGet 종료를 확인하지 못했습니다. 설치 창을 확인하세요.\n{error}"
+                ));
+            }
         };
         let code = output.code;
-        let restart = matches!(code, PENDING_RESTART | 3010);
         // Only an actual install/upgrade exit code can enter this path.
         // Never inspect localized text, a source failure or a lookup error.
         if let Some(product) = bandisoft::fallback(app, id, code) {
@@ -504,44 +555,64 @@ impl Winget {
         if let Some(failure) = install_failure(&output, action) {
             return failure;
         }
-        let after = self.inspect_package(app, id).await;
-        match after {
-            Ok(a) if a.state == State::Current && code == NOT_APPLICABLE => AlreadyCurrent(a),
-            Ok(a) if a.state == State::Current => Verified(a, restart),
-            Err(detail) if restart => {
-                Unconfirmed(format!("재부팅 후 설치 상태를 다시 확인하세요.\n{detail}"))
-            }
-            Err(detail) => Unconfirmed(format!("설치 후 버전을 확인하지 못했습니다.\n{detail}")),
-            Ok(_) if restart => Unconfirmed("재부팅 후 설치 상태를 다시 확인하세요.".into()),
-            _ if code == NOT_APPLICABLE => {
-                Unconfirmed("적용할 업데이트가 없습니다. 버전을 다시 확인하세요.".into())
-            }
-            _ => Unconfirmed(
-                "설치 명령 종료 · 새 버전을 확인할 수 없습니다. 다시 조회하세요.".into(),
-            ),
-        }
+        after_exit(code, self.inspect_package(app, id).await)
     }
 }
 
+fn after_exit(code: u32, after: Result<Availability, String>) -> InstallResult {
+    let restart = matches!(code, PENDING_RESTART | 3010);
+    let detail = match after {
+        Ok(a)
+            if a.state == State::Current
+                && a.installed
+                    .as_deref()
+                    .zip(a.latest.as_deref())
+                    .is_some_and(|(installed, latest)| equivalent(installed, latest)) =>
+        {
+            return if matches!(code, NOT_APPLICABLE | ALREADY_INSTALLED) {
+                InstallResult::AlreadyCurrent(a)
+            } else {
+                InstallResult::Verified(a, restart)
+            };
+        }
+        Ok(a) => a.note,
+        Err(error) => error,
+    };
+    let hint = if restart {
+        "재부팅 후 설치 상태를 다시 확인하세요."
+    } else if code == ALREADY_INSTALLED {
+        "다른 버전이 설치되어 있을 수 있습니다. 설치 목록과 버전을 확인하세요."
+    } else if code == NOT_APPLICABLE {
+        "적용할 업데이트가 없습니다. 버전을 다시 확인하세요."
+    } else {
+        "설치 후 새 버전을 확인하지 못했습니다. 전체 버전 확인을 다시 실행하세요."
+    };
+    let mut message = format!("{hint}\nWinGet 종료 코드 0x{code:08X} ({})", code as i32);
+    if !detail.is_empty() {
+        message.push('\n');
+        message.push_str(&detail);
+    }
+    installer::unverified(message, restart)
+}
+
 fn install_failure(output: &Output, action: Action) -> Option<InstallResult> {
-    if matches!(output.code, 0 | NOT_APPLICABLE | PENDING_RESTART | 3010) {
+    if matches!(
+        output.code,
+        0 | NOT_APPLICABLE | ALREADY_INSTALLED | PENDING_RESTART | 3010
+    ) {
         return None;
     }
     let message = output.failure(match action {
-        Action::Install => "설치 실패",
-        Action::Upgrade => "업데이트 실패",
+        Action::Install => "설치",
+        Action::Upgrade => "업데이트",
     });
-    Some(if matches!(output.code, 0x8a15010b | 1641) {
-        InstallResult::Stop(message)
-    } else {
-        InstallResult::Failed(message)
-    })
+    Some(installer::failure(output.code, message))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dahagorae_core::utility::{Mode, Phase, Queue, UtilityPort, lookup};
+    use dahagorae_core::utility::{Mode, Phase, Queue, Restart, UtilityPort, lookup};
 
     #[test]
     fn install_exit_codes_keep_recheck_and_stop_semantics() {
@@ -555,20 +626,78 @@ mod tests {
                 Action::Upgrade,
             )
         };
-        for code in [0, NOT_APPLICABLE, PENDING_RESTART, 3010] {
+        for code in [0, NOT_APPLICABLE, ALREADY_INSTALLED, PENDING_RESTART, 3010] {
             assert!(result(code).is_none());
         }
         for code in [0x8a15010b, 1641] {
             assert!(
-                matches!(result(code), Some(InstallResult::Stop(s)) if s.contains("종료 코드"))
+                matches!(result(code), Some(InstallResult::Reboot(Restart::Initiated, s)) if s.contains("종료 코드") && s.contains(&format!("0x{code:08X}")))
             );
         }
-        for code in [
-            0x8a15010a, 0x800704c7, 0x8a15010c, 0x8a150014, 0x8a150008, 123,
-        ] {
+        assert!(
+            matches!(result(0x8a15010a), Some(InstallResult::Reboot(Restart::BeforeInstall, s)) if s.contains("0x8A15010A"))
+        );
+        for code in [0x800704c7, 0x80070005, 0x8a150019, 1223, 740] {
+            assert!(
+                matches!(result(code), Some(InstallResult::Denied(s)) if s.contains(&format!("0x{code:08X}")))
+            );
+        }
+        for code in [0x8a15010c, 1602, 0x80070642] {
+            assert!(
+                matches!(result(code), Some(InstallResult::Dismissed(s)) if s.contains(&format!("0x{code:08X}")))
+            );
+        }
+        for code in [0x8a150014, 0x8a150008, 123] {
             assert!(
                 matches!(result(code), Some(InstallResult::Failed(s)) if s.contains(&format!("0x{code:08X}")))
             );
+        }
+    }
+
+    #[test]
+    fn existing_install_and_reboot_signals_require_a_verified_current_version() {
+        let id = "Bandisoft.Bandizip";
+        let current = interpret(
+            lookup(id).unwrap(),
+            id,
+            "8.02".into(),
+            0,
+            "Bandizip Bandisoft.Bandizip 8.02",
+        );
+        for code in [0, NOT_APPLICABLE, ALREADY_INSTALLED, PENDING_RESTART, 3010] {
+            let reboot = matches!(code, PENDING_RESTART | 3010);
+            let checked = after_exit(code, Ok(current.clone()));
+            if matches!(code, NOT_APPLICABLE | ALREADY_INSTALLED) {
+                assert!(matches!(checked, InstallResult::AlreadyCurrent(_)));
+            } else {
+                assert!(matches!(checked, InstallResult::Verified(_, flag) if flag == reboot));
+            }
+            for fresh in [
+                Ok(Availability {
+                    installed: None,
+                    ..current.clone()
+                }),
+                Ok(Availability {
+                    installed: Some("8.01".into()),
+                    ..current.clone()
+                }),
+                Ok(Availability {
+                    state: State::Unknown,
+                    ..current.clone()
+                }),
+                Err("재조회 실패".into()),
+            ] {
+                let result = after_exit(code, fresh);
+                if reboot {
+                    assert!(
+                        matches!(result, InstallResult::Reboot(Restart::PendingVerification, s) if s.contains("재부팅") && s.contains("종료 코드"))
+                    );
+                } else {
+                    assert!(
+                        matches!(result, InstallResult::Unconfirmed(s) if s.contains("종료 코드"))
+                    );
+                }
+            }
         }
     }
 
@@ -700,6 +829,131 @@ mod tests {
         }
     }
 
+    #[test]
+    fn numeric_installs_ahead_of_winget_are_not_upgrade_targets() {
+        let id = "Bandisoft.Bandizip";
+        let app = lookup(id).unwrap();
+        let check = |latest: &str, cells: &str| {
+            interpret(app, id, latest.into(), 0, &format!("Bandizip {id} {cells}"))
+        };
+        for (latest, cells) in [
+            ("8.02", "8.03"),
+            ("8.02", "8.03 winget"),
+            ("8.02", "8.03 8.02 winget"),
+            ("8.9", "8.10.0"),
+            ("8.02.0", "8.2.1"),
+            ("7.99", "8.0"),
+        ] {
+            let status = check(latest, cells);
+            assert_eq!(status.state, State::Installed, "{cells} / {latest}");
+            assert_eq!(status.installed.as_deref(), cells.split_whitespace().next());
+            assert_eq!(status.latest.as_deref(), Some(latest));
+            assert!(status.note.contains("최신") && status.note.contains("생략"));
+        }
+        assert_eq!(check("8.02", "8.2.0").state, State::Current);
+        assert_eq!(check("8.10", "8.9 8.10 winget").state, State::Update);
+        // A real offer can be newer than the preceding catalog snapshot.
+        let fresh = check("8.02", "8.03 8.04 winget");
+        assert_eq!(fresh.state, State::Update);
+        assert_eq!(fresh.latest.as_deref(), Some("8.04"));
+        assert_eq!(check("8.02", "8.03 8.04-rc winget").state, State::Unknown);
+        assert_eq!(check("8.04", "8.03 8.02 winget").state, State::Unknown);
+        assert_eq!(check("8.04", "8.03 winget").state, State::Unknown);
+        for cells in [
+            "8.03-beta",
+            "8.03 Preview",
+            "8..03",
+            "8.+3",
+            "8.03+1",
+            "18446744073709551616.1",
+        ] {
+            assert_eq!(check("8.02", cells).state, State::Unknown, "{cells}");
+        }
+        assert_eq!(check("8.02-rc", "8.03").state, State::Unknown);
+        // The preflight skip must not relax post-install verification.
+        for code in [0, NOT_APPLICABLE, ALREADY_INSTALLED] {
+            assert!(matches!(
+                after_exit(code, Ok(check("8.02", "8.03"))),
+                InstallResult::Unconfirmed(_)
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn newer_bandizip_is_skipped_without_failure_retry_or_install() {
+        struct Batch;
+        impl UtilityPort for Batch {
+            async fn inspect(&self, app: &App) -> Availability {
+                if app.id == "Bandisoft.Bandizip" {
+                    let latest = latest_version(
+                        "반디집 [Bandisoft.Bandizip]\n버전\n----\n8.02\n8.01",
+                        &app.id,
+                    )
+                    .unwrap();
+                    return interpret(
+                        app,
+                        &app.id,
+                        latest,
+                        0,
+                        "반디집 Bandisoft.Bandizip 8.03 winget",
+                    );
+                }
+                interpret(app, &app.id, "2".into(), NOT_FOUND, "")
+            }
+
+            async fn install(
+                &self,
+                app: &App,
+                action: Action,
+                _: &Availability,
+                _: &mut InstallProgress<'_>,
+            ) -> InstallResult {
+                assert_ne!(app.id, "Bandisoft.Bandizip");
+                assert_eq!(action, Action::Install);
+                InstallResult::Verified(
+                    interpret(app, &app.id, "2".into(), 0, &format!("{} 2", app.id)),
+                    false,
+                )
+            }
+        }
+        let ids = [
+            "Bandisoft.Bandizip",
+            "CPUID.CPU-Z",
+            "TechPowerUp.GPU-Z",
+            "CPUID.HWMonitor",
+        ]
+        .map(str::to_owned);
+        for (mode, targets) in [(Mode::Ensure, &ids[..]), (Mode::Updates, &ids[..1])] {
+            let mut queue = Queue::new(targets, mode).unwrap();
+            queue.run(&Batch, || false, |_| {}).await;
+            let zip = &queue.jobs[0];
+            assert_eq!(zip.phase, Phase::Skipped);
+            assert_eq!(zip.version.as_ref().unwrap().state, State::Installed);
+            assert!(zip.message.contains("생략"));
+            assert!(queue.log.iter().any(|row| row.id == zip.id
+                && row.phase == Phase::Skipped
+                && row.message == zip.message));
+            assert!(queue.jobs[1..].iter().all(|j| j.phase == Phase::Succeeded));
+            assert_eq!(queue.done, targets.len());
+            assert!(queue.retry_ids().is_empty());
+            assert!(queue.blocked_ids.is_empty());
+            assert!(!queue.stopping && !queue.reboot_required);
+        }
+    }
+
+    #[test]
+    fn interpret_ignores_trailing_zero_equivalent_available_version() {
+        let app = lookup("Bandisoft.Bandizip").unwrap();
+        let status = interpret(
+            app,
+            "Bandisoft.Bandizip",
+            "8.02".into(),
+            0,
+            "Bandizip Bandisoft.Bandizip 7.30.0 7.30 winget",
+        );
+        assert_eq!(status.state, State::Unknown);
+    }
+
     #[tokio::test]
     #[ignore = "Read-only Winget checks and temporary downloads of two x64 packages. No installer is launched."]
     async fn live_bandisoft_download_only() {
@@ -795,7 +1049,8 @@ mod tests {
         );
         assert_eq!(check(NOT_FOUND, ""), State::Missing);
         assert_eq!(check(1, ""), State::Unavailable);
-        assert_eq!(check(0, "Git Git.Git 27.00"), State::Unknown);
+        assert_eq!(check(0, "Git Git.Git 27.00"), State::Installed);
+        assert_eq!(check(0, "Git Git.Git 27.00-beta"), State::Unknown);
         assert!(latest_version("[other]\n----\n1.0", &app.id).is_none());
     }
     #[test]
@@ -927,6 +1182,67 @@ mod tests {
             }),
         );
         assert!(tricky.installed.is_none());
+    }
+    #[test]
+    fn hwmonitor_free_never_matches_pro_and_keeps_exact_winget_actions() {
+        let app = lookup("CPUID.HWMonitor").unwrap();
+        for name in [
+            "CPUID HWMonitor",
+            "CPUID HWMonitor 1.68",
+            "HWMonitor",
+            "HWMonitor Free",
+        ] {
+            assert!(registered_name(app, name), "{name}");
+        }
+        for name in [
+            "CPUID HWMonitor PRO",
+            "CPUID HWMonitorPro 1.68",
+            "HWMonitor Pro",
+            "HWMonitor PRO 1.6",
+            "HWiNFO64",
+        ] {
+            assert!(!registered_name(app, name), "{name}");
+        }
+        assert_eq!(
+            latest_version(
+                "CPUID HWMonitor [CPUID.HWMonitor]\nVersion\n---\n1.68",
+                &app.id
+            )
+            .as_deref(),
+            Some("1.68")
+        );
+        for (row, state) in [
+            (
+                "CPUID HWMonitor CPUID.HWMonitor 1.68 winget",
+                State::Current,
+            ),
+            (
+                "CPUID HWMonitor CPUID.HWMonitor 1.67 1.68 winget",
+                State::Update,
+            ),
+            (
+                "CPUID HWMonitor PRO CPUID.HWMonitorPro 1.68 winget",
+                State::Unknown,
+            ),
+        ] {
+            assert_eq!(interpret(app, &app.id, "1.68".into(), 0, row).state, state);
+        }
+        for action in [Action::Install, Action::Upgrade] {
+            assert!(!allowed_package(app, action, "CPUID.HWMonitorPro"));
+            let args = install_args(&app.id, action);
+            assert_eq!(
+                &args[1..6],
+                ["--id", "CPUID.HWMonitor", "--exact", "--source", "winget"]
+            );
+            for flag in [
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+                "--disable-interactivity",
+            ] {
+                assert!(args.contains(&flag));
+            }
+        }
     }
     #[test]
     fn commands_do_not_relax_hash_or_expand_the_selection() {

@@ -1,0 +1,80 @@
+{
+  "assessment": {
+    "attention": [],
+    "componentSummary": "경고 1건",
+    "components": [
+      {
+        "advice": "BIOS의 설치 용량과 실제 슬롯별 모듈 용량을 대조하세요.",
+        "code": "ramCapacityMismatch",
+        "level": "warning",
+        "message": "설치 RAM 64 GiB / 모듈 합계 32 GiB — 용량 정보 불일치",
+        "part": "ram",
+        "target": "메모리"
+      }
+    ],
+    "level": "warning",
+    "scope": [
+      "Windows 기본 설정 및 부품 정보 기준",
+      "온도·부하·하드웨어 안정성 테스트 미실시"
+    ],
+    "summary": [
+      {
+        "count": 7,
+        "label": "정상",
+        "level": "good"
+      },
+      {
+        "count": 0,
+        "label": "확인 권장",
+        "level": "review"
+      },
+      {
+        "count": 0,
+        "label": "경고",
+        "level": "warning"
+      }
+    ],
+    "verdict": "출고 전 확인 필요"
+  },
+  "detectedAt": "2026-12-21 09:30:00",
+  "lines": [
+    {
+      "detail": "물리 코어 8개 · 논리 프로세서 16개",
+      "kind": "cpu",
+      "title": "CPU",
+      "value": "AMD Ryzen 7 7800X3D 8-Core Processor"
+    },
+    {
+      "detail": "전용 VRAM 16 GiB",
+      "kind": "gpu",
+      "title": "GPU",
+      "value": "NVIDIA GeForce RTX 4070 Ti SUPER"
+    },
+    {
+      "detail": "설정 속도 5600 MHz (WMI) / 5600 MHz (WMI)",
+      "kind": "ram",
+      "title": "RAM",
+      "value": "64 GiB"
+    },
+    {
+      "detail": "1000.2 GB · 931.51 GiB · SSD",
+      "kind": "disk",
+      "title": "물리 디스크",
+      "value": "Samsung SSD 990 PRO 1TB"
+    },
+    {
+      "detail": null,
+      "kind": "board",
+      "title": "메인보드",
+      "value": "B650M GAMING X AX"
+    },
+    {
+      "detail": null,
+      "kind": "board",
+      "title": "BIOS 버전",
+      "value": "F31"
+    }
+  ],
+  "memo": "출고 전 BIOS에서 슬롯별 용량 확인 예정\n모니터 144 Hz 설정",
+  "version": "0.3.1 HF3"
+}

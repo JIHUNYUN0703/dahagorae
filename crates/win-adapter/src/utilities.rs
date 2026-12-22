@@ -6,8 +6,8 @@ use crate::{
 use dahagorae_core::{
     catalog::WHALE_ID,
     utility::{
-        Action, App, Availability, Catalog, InstallProgress, InstallResult, Source, State,
-        UtilityPort,
+        Action, App, Availability, Catalog, INSTALL_TIMEOUT_MINUTES, InstallProgress,
+        InstallResult, InstallerReceipt, Source, State, UtilityPort,
     },
 };
 use std::{
@@ -16,12 +16,38 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
+    time::Duration,
 };
-use tokio::{sync::OnceCell, task::JoinSet};
+use tokio::{
+    sync::OnceCell,
+    task::{JoinError, JoinSet},
+    time::timeout,
+};
 
 // Shared by WinGet, signed Bandisoft fallback and the interactive office installer. A timeout leaves the
 // guard with the process waiter, so another queue cannot overlap the installer.
 static INSTALLING: AtomicBool = AtomicBool::new(false);
+pub fn installer_running() -> bool {
+    INSTALLING.load(Ordering::Acquire)
+}
+
+pub(crate) enum WaitError {
+    TimedOut(InstallerReceipt),
+    Interrupted,
+}
+
+impl From<WaitError> for InstallResult {
+    fn from(error: WaitError) -> Self {
+        match error {
+            WaitError::TimedOut(receipt) => Self::TimedOut(receipt),
+            WaitError::Interrupted => Self::Stop(
+                "설치 프로그램 종료를 확인하지 못했습니다. 설치 창과 완료 여부를 확인하세요."
+                    .into(),
+            ),
+        }
+    }
+}
+
 pub(crate) struct InstallerGuard;
 impl InstallerGuard {
     pub(crate) fn acquire() -> Option<Self> {
@@ -29,6 +55,34 @@ impl InstallerGuard {
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .ok()
             .map(|_| Self)
+    }
+
+    pub(crate) async fn wait<T>(
+        worker: impl Future<Output = Result<T, JoinError>>,
+        cancel: &AtomicBool,
+        receipt: InstallerReceipt,
+    ) -> Result<T, WaitError> {
+        let limit = Duration::from_secs(INSTALL_TIMEOUT_MINUTES * 60);
+        Self::wait_for(worker, cancel, receipt, limit).await
+    }
+
+    async fn wait_for<T>(
+        worker: impl Future<Output = Result<T, JoinError>>,
+        cancel: &AtomicBool,
+        receipt: InstallerReceipt,
+        limit: Duration,
+    ) -> Result<T, WaitError> {
+        match timeout(limit, worker).await {
+            Ok(Ok(result)) => Ok(result),
+            Ok(Err(_)) => Err(WaitError::Interrupted),
+            Err(_) => {
+                // Signal pending verification to skip launch. Dropping the join
+                // handle detaches a running waiter, leaving its guard and files
+                // alive until the external setup closes by itself.
+                cancel.store(true, Ordering::Release);
+                Err(WaitError::TimedOut(receipt))
+            }
+        }
     }
 }
 impl Drop for InstallerGuard {
@@ -250,12 +304,50 @@ mod tests {
         );
     }
 
-    #[test]
-    fn installer_slot_is_exclusive_until_the_waiter_releases_it() {
-        let active = InstallerGuard::acquire().unwrap();
-        assert!(InstallerGuard::acquire().is_none());
-        drop(active);
-        assert!(InstallerGuard::acquire().is_some());
+    #[tokio::test]
+    async fn installer_slot_is_exclusive_until_the_waiter_releases_it() {
+        for (code, reboot) in [
+            (3010, true),
+            (0x8a150109, true),
+            (0x8a15010a, true),
+            (1641, true),
+            (0x8a15010b, true),
+            (1603, false),
+            (0, false),
+        ] {
+            let active = InstallerGuard::acquire().unwrap();
+            assert!(installer_running());
+            assert!(InstallerGuard::acquire().is_none());
+            let (finish, wait) = tokio::sync::oneshot::channel();
+            let (released, done) = tokio::sync::oneshot::channel();
+            let cancel = Arc::new(AtomicBool::new(false));
+            let stopped = cancel.clone();
+            let receipt = InstallerReceipt::default();
+            let exit = receipt.clone();
+            let waiter = tokio::spawn(async move {
+                // The channel prevents completion until the deadline has
+                // already elapsed. No dependence on scheduling or sleeps.
+                crate::installer::record_exit(&exit, wait.await.unwrap());
+                assert!(installer_running());
+                assert_eq!(exit.outcome(), Some((code, reboot)));
+                drop(active);
+                released.send(stopped.load(Ordering::Acquire)).unwrap();
+            });
+            let error = InstallerGuard::wait_for(waiter, &cancel, receipt, Duration::ZERO)
+                .await
+                .unwrap_err();
+            let InstallResult::TimedOut(pending) = InstallResult::from(error) else {
+                panic!("expected a detached installer");
+            };
+            assert_eq!(pending.outcome(), None);
+            assert!(installer_running());
+            assert!(InstallerGuard::acquire().is_none());
+            finish.send(code).unwrap();
+            assert!(done.await.unwrap());
+            assert!(!installer_running());
+            assert_eq!(pending.outcome(), Some((code, reboot)));
+            assert!(InstallerGuard::acquire().is_some());
+        }
     }
 
     #[tokio::test]

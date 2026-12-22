@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Download, ExternalLink, FolderOpen, ListRestart } from 'lucide-react'
 import type { Desktop } from './controller'
 import {
@@ -8,23 +8,34 @@ import {
   sourceLabel,
   whaleId,
   type App,
+  type Batch,
   type Mode,
   type Queue,
 } from './model'
-import { AppIcon, Modal, Progress } from './shared'
+import { AppIcon, Modal, Progress, Select } from './shared'
 import { packageName, Versions } from './UtilityVersion'
-
-export type Batch = { ids: string[]; mode: Mode }
+import { UtilityTerms } from './UtilityTerms'
+import {
+  alreadyInstalled,
+  isRetryableJob,
+  pendingTimeout,
+  resultNotice,
+  retryRequest,
+  stopLabel,
+} from './queueSession'
 
 function JobMessage({
   entry,
+  canRecover,
   openTool,
 }: {
   entry: Queue['log'][number]
+  canRecover: boolean
   openTool: Desktop['openTool']
 }) {
   const site =
-    ['failed', 'unconfirmed'].includes(entry.phase) &&
+    canRecover &&
+    entry.phase === 'failed' &&
     (entry.id === whaleId || entry.manualDownload) &&
     officialDownload(entry.id)
   return (
@@ -46,12 +57,14 @@ export function BatchConfirm({
   d,
   apps,
   mode,
+  retry,
   close,
   start,
 }: {
   d: Desktop
   apps: App[]
   mode: Mode
+  retry: boolean
   close: () => void
   start: (officeConfirmed: boolean) => void
 }) {
@@ -63,6 +76,7 @@ export function BatchConfirm({
   const bandisoft = apps.some((a) => a.id === 'Bandisoft.BandiView' || a.id === 'Bandisoft.Bandizip')
   return (
     <Modal
+      wide
       title={`${apps.length}개 앱 ${mode === 'ensure' ? '설치·업데이트' : '업데이트'} 확인`}
       close={close}
       actions={
@@ -82,20 +96,24 @@ export function BatchConfirm({
       }
     >
       <p className="dialog-copy">
+        {retry && '이전 작업에서 실패했거나 권한이 거부된 앱만 재시도합니다. '}
         실행 직전에 설치 상태를 다시 확인합니다.{' '}
         {mode === 'updates' ? '설치된 앱만 업데이트합니다.' : '설치가 필요 없는 앱은 건너뜁니다.'}
       </p>
-      <div className="review-list">
+      <div className="review-list utility-review">
         {apps.map((app) => (
           <div className="review-row" key={app.id}>
             <AppIcon app={app} />
             <div>
-              <b>{app.name}</b>
-              <small>
-                {sourceLabel[app.source]}
-                {app.source === 'direct' ? ' · 포터블' : ` · ${packageName(app, d.versions[app.id])}`}
-                {app.section === 'custom' && ' · 사용자 추가'}
-              </small>
+              <div className="review-identity">
+                <b>{app.name}</b>
+                <small>
+                  {sourceLabel[app.source]}
+                  {app.source === 'direct' ? ' · 포터블' : ` · ${packageName(app, d.versions[app.id])}`}
+                  {app.section === 'custom' && ' · 사용자 추가'}
+                </small>
+              </div>
+              <UtilityTerms app={app} openTool={d.openTool} />
               {['unknown', 'unavailable'].includes(d.versions[app.id]?.state ?? '') && (
                 <small className="issue-note">{d.versions[app.id]?.note}</small>
               )}
@@ -153,7 +171,7 @@ export function BatchConfirm({
 
 export function QueueDrawer({
   d,
-  queue,
+  queue: current,
   close,
   retry,
 }: {
@@ -164,39 +182,58 @@ export function QueueDrawer({
 }) {
   const items = byId(d.startup!.catalog)
   const [log, setLog] = useState(false)
+  const [previousId, setPreviousId] = useState<number>()
+  const history = current.history ?? []
+  const previous = history.find((entry) => entry.batchId === previousId)
+  const queue = previous ?? current
   const logList = useRef<HTMLOListElement>(null)
   const follow = useRef(true)
   useLayoutEffect(() => {
     const list = logList.current
     if (!list) follow.current = true
     else if (follow.current) list.scrollTop = list.scrollHeight
-  }, [log, queue.log.length])
-  const failed = queue.jobs.filter((j) => j.phase === 'failed').map((j) => j.id)
-  const running = d.busy === 'queue'
+  }, [log, queue.batchId, queue.log.length])
+  const running = !previous && d.busy === 'queue'
+  const retryBatch = !previous && !running && retryRequest(current)
+  const retryable = retryBatch ? current.jobs.filter(isRetryableJob) : []
+  const retryFailed = retryable.some((job) => job.phase === 'failed')
+  const retryDenied = retryable.some((job) => job.phase === 'denied')
+  const notice = !previous && !running && resultNotice(current, items)
   const counts = queue.jobs.reduce<Record<string, number>>((acc, j) => {
-    acc[j.phase] = (acc[j.phase] ?? 0) + 1
+    const key = alreadyInstalled(j) ? 'already' : j.phase
+    acc[key] = (acc[key] ?? 0) + 1
     return acc
   }, {})
+  const reboot = queue.jobs.some((job) => job.reboot)
+  function switchBatch(id: number) {
+    setPreviousId(id === current.batchId ? undefined : id)
+    setLog(false)
+    follow.current = true
+  }
   return (
     <Modal
       drawer
-      title={running ? '유틸리티 작업 중' : '최근 작업 결과'}
+      title={
+        previous ? `이전 작업 #${previous.batchId}` : running ? '유틸리티 작업 중' : '최근 작업 결과'
+      }
       close={close}
       actions={
         <>
           {running && (
             <button className="btn danger" disabled={d.stopping || queue.stopping} onClick={d.cancel}>
-              {d.stopping || queue.stopping ? '취소 요청됨' : '남은 작업 취소'}
+              {stopLabel(current, d.stopping)}
             </button>
           )}
-          {!running && failed.length > 0 && (
-            <button
-              className="btn"
-              disabled={!!d.busy}
-              onClick={() => retry({ ids: failed, mode: queue.mode })}
-            >
+          {previous && (
+            <button className="btn" onClick={() => switchBatch(current.batchId)}>
+              {d.busy === 'queue' ? '진행 상황 보기' : '최근 작업 보기'}
+            </button>
+          )}
+          {retryBatch && (
+            <button className="btn" disabled={!!d.busy} onClick={() => retry(retryBatch)}>
               <ListRestart size={16} />
-              실패 {failed.length}개 재시도
+              {retryDenied ? (retryFailed ? '실패·권한 거부' : '권한 거부') : '실패'}{' '}
+              {retryBatch.ids.length}개 재시도
             </button>
           )}
           <button className="btn primary" onClick={close}>
@@ -205,19 +242,50 @@ export function QueueDrawer({
         </>
       }
     >
+      {history.length > 0 && (
+        <div className="queue-history">
+          <Select
+            label="설치 작업 선택"
+            value={String(queue.batchId)}
+            onChange={(id) => switchBatch(Number(id))}
+            options={[...history, current].reverse().map((q) => {
+              const when = q === current ? (d.busy === 'queue' ? '진행 중' : '최근 작업') : '이전 작업'
+              const more = q.jobs.length > 1 ? ` 외 ${q.jobs.length - 1}개` : ''
+              return [String(q.batchId), `${when} #${q.batchId} · ${items[q.jobs[0].id].name}${more}`]
+            })}
+          />
+          <span>앱을 닫으면 작업 내역이 지워집니다.</span>
+        </div>
+      )}
       <div className="job-summary">
         <strong>
           {queue.done} / {queue.jobs.length}개 처리
         </strong>
         <span>
-          완료 {counts.succeeded ?? 0} · 건너뜀 {counts.skipped ?? 0} · 실패 {failed.length}
+          완료 {counts.succeeded ?? 0} · 실패 {counts.failed ?? 0}
+          {!!counts.already && ` · 이미 설치됨 ${counts.already}`}
+          {!!counts.skipped && ` · 건너뜀 ${counts.skipped}`}
+          {!!counts.denied && ` · 권한 거부 ${counts.denied}`}
+          {!!counts.timedOut && ` · 시간 초과 ${counts.timedOut}`}
           {!!counts.unconfirmed && ` · 확인 필요 ${counts.unconfirmed}`}
           {!!counts.cancelled && ` · 취소 ${counts.cancelled}`}
+          {!!counts.stopped && ` · 중단 ${counts.stopped}`}
+          {queue.retries > 0 && ` · 재시도 ${queue.retries}회`}
         </span>
       </div>
       <Progress done={queue.done} total={queue.jobs.length} />
-      {!running && queue.jobs.some((j) => j.reboot) && (
-        <p className="fine">설치를 마치려면 Windows를 다시 시작하세요. 자동으로 재부팅하지 않습니다.</p>
+      {notice && <p className="catalog-warning">{notice}</p>}
+      {!previous && pendingTimeout(current) && (
+        <p className="fine">
+          앱을 닫아도 설치는 계속될 수 있습니다. 다시 실행하면 설치 보류 기록이 사라지므로 먼저 설치 창과
+          버전을 확인하세요.
+        </p>
+      )}
+      {(reboot || (!previous && current.rebootRequired)) && (
+        <p className="fine">
+          <b className="caution">{!reboot && '이전 작업 · '}재부팅 필요</b> · 설치 창이 모두 닫힌 뒤
+          Windows를 다시 시작하세요. 자동으로 재부팅하지 않습니다.
+        </p>
       )}
       {d.stopping && running && (
         <p className="fine">진행 중인 설치가 끝나면 대기 중인 작업을 중단합니다.</p>
@@ -244,12 +312,23 @@ export function QueueDrawer({
         >
           {queue.log.length === 0 && <li>대기 중입니다.</li>}
           {queue.log.map((entry, index) => (
-            <li key={index}>
-              <span>{index + 1}</span>
-              <b>{items[entry.id].name}</b>
-              <span className={`badge ${entry.phase}`}>{phaseLabel[entry.phase]}</span>
-              <JobMessage entry={entry} openTool={d.openTool} />
-            </li>
+            <Fragment key={index}>
+              {queue.retries > 0 && entry.attempt !== queue.log[index - 1]?.attempt && (
+                <li className="attempt-heading">
+                  {entry.attempt === 1 ? '최초 실행' : `재시도 ${entry.attempt - 1}회`}
+                </li>
+              )}
+              <li>
+                <span>{index + 1}</span>
+                <b>{items[entry.id].name}</b>
+                <span className={`badge ${entry.phase}`}>{phaseLabel[entry.phase]}</span>
+                <JobMessage
+                  entry={entry}
+                  canRecover={!previous && !running && entry.attempt === current.retries + 1}
+                  openTool={d.openTool}
+                />
+              </li>
+            </Fragment>
           ))}
         </ol>
       ) : (
@@ -259,14 +338,17 @@ export function QueueDrawer({
               <AppIcon app={items[job.id]} />
               <div>
                 <b>{items[job.id].name}</b>
+                {job.attempt > 1 && <small className="attempt-count">재시도 {job.attempt - 1}회</small>}
                 <small>
-                  <JobMessage entry={job} openTool={d.openTool} />
+                  <JobMessage entry={job} canRecover={!previous && !running} openTool={d.openTool} />
                   {job.version?.installed && ['succeeded', 'skipped'].includes(job.phase)
                     ? ' · ' + job.version.installed
                     : ''}
                 </small>
               </div>
-              <span className={`badge ${job.phase}`}>{phaseLabel[job.phase]}</span>
+              <span className={`badge ${job.phase}`}>
+                {alreadyInstalled(job) ? '이미 설치됨' : phaseLabel[job.phase]}
+              </span>
             </div>
           ))}
         </div>

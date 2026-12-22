@@ -1,5 +1,5 @@
 //! WinGet writes some errors (including installer hash failures) to stdout.
-//! Keep diagnostic text in the current queue only. It is never a command or URL.
+//! Keep diagnostic text in this session only. It is never a command or URL.
 use std::{io, process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
@@ -28,12 +28,6 @@ pub(super) fn hint(code: u32) -> Option<&'static str> {
             "다운로드 또는 네트워크 오류입니다. 연결과 배포처를 확인하세요."
         }
         0x80072f8f => "보안 연결에 실패했습니다. 시스템 시간과 인증서를 확인하세요.",
-        0x8a150005 | 0x8a15010c | 0x800704c7 | 0x80070642 | 1223 | 1602 => {
-            "설치 또는 관리자 승인(UAC)이 취소됐습니다."
-        }
-        0x8a150019 | 0x80070005 | 0x800702e4 | 5 | 740 => {
-            "접근이 거부됐거나 관리자 권한이 필요합니다."
-        }
         0x8a15010f | 0x80070659 | 1625 => "조직의 정책으로 설치가 차단됐습니다.",
         super::NOT_FOUND | 0x8a150017 | 0x8a15004d => {
             "지정한 패키지나 버전을 찾지 못했습니다. 목록을 갱신하세요."
@@ -46,9 +40,7 @@ pub(super) fn hint(code: u32) -> Option<&'static str> {
         0x8a150102 | 1618 => "다른 설치가 끝난 뒤 다시 시도하세요.",
         0x8a150105 | 0x80070070 | 112 => "디스크 공간이 부족합니다.",
         0x8a150104 | 0x8a150110 => "먼저 설치해야 할 구성 요소를 확인하세요.",
-        0x8a15010a => "Windows를 다시 시작한 뒤 설치하세요.",
-        0x8a15010b | 1641 => "설치 프로그램이 다시 시작을 요청했습니다.",
-        _ => return None,
+        _ => return crate::installer::advice(code),
     })
 }
 
@@ -109,14 +101,15 @@ pub(super) struct Output {
 impl Output {
     pub fn failure(&self, operation: &str) -> String {
         let code = self.code;
-        let mut message = format!(
+        let summary = format!(
             "WinGet {operation} · 종료 코드 0x{code:08X} ({})",
             code as i32
         );
-        if let Some(advice) = hint(code) {
-            message.push('\n');
-            message.push_str(advice);
-        }
+        let mut message = if let Some(advice) = hint(code) {
+            format!("{advice}\n{summary}")
+        } else {
+            summary
+        };
         let last = |s: &str| s.rsplit(['\r', '\n']).find_map(meaningful);
         let stderr = last(&self.stderr);
         let stdout = last(&self.stdout);
@@ -163,19 +156,26 @@ async fn drain(mut pipe: impl AsyncRead + Unpin, last: &mut String) {
     }
 }
 
-pub(super) async fn run_installer(command: &mut Command) -> io::Result<Output> {
+#[derive(Debug)]
+pub(super) enum ProcessError {
+    Launch(io::Error),
+    Wait(io::Error),
+}
+
+pub(super) async fn run_installer(command: &mut Command) -> Result<Output, ProcessError> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()?;
+        .spawn()
+        .map_err(ProcessError::Launch)?;
     let out = child
         .stdout
         .take()
-        .ok_or_else(|| io::Error::other("stdout"))?;
+        .ok_or_else(|| ProcessError::Wait(io::Error::other("stdout")))?;
     let err = child
         .stderr
         .take()
-        .ok_or_else(|| io::Error::other("stderr"))?;
+        .ok_or_else(|| ProcessError::Wait(io::Error::other("stderr")))?;
     let mut stdout = String::new();
     let mut stderr = String::new();
     let status = {
@@ -184,12 +184,12 @@ pub(super) async fn run_installer(command: &mut Command) -> io::Result<Output> {
         };
         tokio::pin!(read);
         tokio::select! {
-            () = &mut read => child.wait().await?,
+            () = &mut read => child.wait().await.map_err(ProcessError::Wait)?,
             status = child.wait() => {
                 // A launched application may have inherited a pipe handle.
                 // Do not block the queue on that application's lifetime.
                 let _ = timeout(Duration::from_secs(1), read).await;
-                status?
+                status.map_err(ProcessError::Wait)?
             }
         }
     };

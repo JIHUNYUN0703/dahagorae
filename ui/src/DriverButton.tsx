@@ -139,7 +139,7 @@ export function DriverButton({ d }: { d: Desktop }) {
   }
 
   async function showDrivers() {
-    if (d.busy || opening) return
+    if (d.busy || opening || !trigger.current || trigger.current.closest('[hidden]')) return
     setError('')
     dismissed.current = false
     const result = await d.perform('drivers', api.lookupDrivers)
@@ -206,7 +206,8 @@ export function DriverButton({ d }: { d: Desktop }) {
                       setError('')
                       setLookup(undefined)
                       const detected = await d.detectHere()
-                      if (dismissed.current) return
+                      if (dismissed.current || !trigger.current || trigger.current.closest('[hidden]'))
+                        return
                       if (detected) await showDrivers()
                       else setError('GPU를 감지하지 못했습니다. 제조사를 직접 선택하세요.')
                     }}

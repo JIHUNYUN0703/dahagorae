@@ -3,7 +3,7 @@
 pub mod nvidia;
 mod radeon;
 
-use crate::hardware::{Feed, Inventory, Reading, dxgi_gpus, graphics, video_gpus};
+use crate::hardware::{Feed, Inventory, Reading, Row, dxgi_gpus, graphics, video_gpus};
 use regex::Regex;
 use serde::Serialize;
 use std::sync::LazyLock;
@@ -227,55 +227,56 @@ fn windows(reading: &Reading) -> (Option<String>, Option<nvidia::Windows>) {
 
 // A laptop can have an integrated GPU plus a GeForce. Require an
 // unambiguous hardware match for this individual GPU in both sources.
-fn confirmed_geforce(key: &str, dxgi: &Reading, video: &Reading) -> bool {
-    let matches = |row: &&crate::hardware::Row| {
+fn confirmed_geforce<'a>(key: &str, dxgi: &'a Reading, video: &Reading) -> Option<&'a Row> {
+    let matches = |row: &&Row| {
         row.text("Name")
             .is_some_and(|name| nvidia::same_model(key, &name))
     };
     let mut adapters = dxgi_gpus(dxgi).filter(matches);
     let mut controllers = video_gpus(video).filter(matches);
-    !dxgi.incomplete()
+    let row = adapters.next()?;
+    (!dxgi.incomplete()
         && !video.incomplete()
-        && adapters.next().is_some_and(|row| {
-            row.num("Flags") == Some(0)
-                && row.num("VendorId") == Some(0x10de)
-                && row.num("Integrated") != Some(1)
-        })
+        && row.num("Flags") == Some(0)
+        && row.num("VendorId") == Some(0x10de)
+        && row.num("Integrated") != Some(1)
         && adapters.next().is_none()
         && controllers.next().is_some()
-        && controllers.next().is_none()
+        && controllers.next().is_none())
+    .then_some(row)
 }
 
-// graphics() appends unmatched WMI rows after DXGI. Treat spelling variants
-// as one adapter only on a unique match in both feeds. Keep the full suffix:
-// different models can share the same AMD series or Auto-Detect link.
-fn radeon_alias(model: &str, dxgi: &Reading, video: &Reading) -> bool {
-    fn key(name: &str) -> Option<String> {
-        let name = normalized(name);
-        let name = name.strip_prefix("AMD ").unwrap_or(&name);
-        let sku = name
-            .strip_prefix("RADEON ")
-            .or_else(|| name.starts_with("RX ").then_some(name))?;
-        Some(sku.strip_suffix(" GRAPHICS").unwrap_or(sku).to_owned())
-    }
-    let Some(sku) = key(model) else {
+fn radeon_key(name: &str) -> Option<String> {
+    let name = normalized(name);
+    let name = name.strip_prefix("AMD ").unwrap_or(&name);
+    let sku = name
+        .strip_prefix("RADEON ")
+        .or_else(|| name.starts_with("RX ").then_some(name))?;
+    Some(sku.strip_suffix(" GRAPHICS").unwrap_or(sku).to_owned())
+}
+
+// Per-adapter spelling alias check for hardware inventory deduplication.
+// Automatic driver lookup still requires confirmed_geforce()'s 1:1 system check.
+pub(crate) fn alias_matches(native: &Row, wmi_name: &str) -> bool {
+    let Some(dxgi_name) = native.text("Name") else {
         return false;
     };
-    let matches =
-        |row: &&crate::hardware::Row| row.text("Name").and_then(|s| key(&s)).as_ref() == Some(&sku);
-    let mut native = dxgi_gpus(dxgi).filter(matches);
-    !dxgi.incomplete()
-        && !video.incomplete()
-        && native
-            .next()
-            .is_some_and(|row| row.num("VendorId") == Some(0x1002))
-        && native.next().is_none()
-        && video_gpus(video).filter(matches).count() == 1
+    match native.num("VendorId") {
+        Some(0x10de) => {
+            native.num("Flags") == Some(0)
+                && native.num("Integrated") != Some(1)
+                && nvidia::same_model(&dxgi_name, wmi_name)
+        }
+        Some(0x1002) => radeon_key(&dxgi_name)
+            .zip(radeon_key(wmi_name))
+            .is_some_and(|(a, b)| a == b),
+        _ => false,
+    }
 }
 
 // DXCore can be unavailable on older installations or when only WMI is
 // readable. These labels are ordering hints, never proof for a GeForce lookup.
-fn integrated_label(model: &str) -> bool {
+pub(crate) fn integrated_label(model: &str) -> bool {
     static INTEGRATED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"^(?:(?:INTEL )?(?:UHD|HD GRAPHICS|IRIS XE)(?: |$)",
@@ -292,25 +293,19 @@ pub fn from_inventory(inv: &Inventory) -> Vec<DriverGuide> {
     let dxgi = inv.get(Feed::Dxgi);
     let video = inv.get(Feed::Video);
     let mut gpus = vec![];
-    graphics(&mut gpus, dxgi, video);
+    graphics(&mut gpus, dxgi, video, &mut Vec::new());
     let system = inv.get(Feed::OperatingSystem);
     let (os, platform) = windows(system);
     let pc_type = system.single().and_then(|row| row.num("PCSystemType"));
     let mut guides = Vec::with_capacity(gpus.len());
-    let native_count = dxgi_gpus(dxgi).count();
-    for (index, gpu) in gpus.iter().enumerate() {
+    for gpu in &gpus {
         let model = gpu.facts.first().and_then(|fact| fact.value.as_deref());
         let integrated = gpu.integrated == Some(true) || model.is_some_and(integrated_label);
         let mut result = guide_for_device(model, !integrated && pc_type != Some(2));
         result.windows = os.clone();
         let verified = gpu.integrated != Some(true)
             && matches!(result.links.as_slice(), [link] if link.url() == GEFORCE)
-            && model.is_some_and(|name| confirmed_geforce(name, dxgi, video));
-        if index >= native_count
-            && (verified || model.is_some_and(|name| radeon_alias(name, dxgi, video)))
-        {
-            continue;
-        }
+            && model.is_some_and(|name| confirmed_geforce(name, dxgi, video).is_some());
         if verified
             && let (Some(model), Some(os)) = (model, platform)
             && let Some(target) = nvidia::Target::for_model(model, pc_type, os)

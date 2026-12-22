@@ -1,6 +1,7 @@
 //! Apply Windows attachment policy before the caller's final integrity check.
 //! Keep the session on one COM thread through the shell launch and process wait.
 use crate::system::{pc, system_dir, wide};
+use dahagorae_core::utility::{InstallResult, InstallerReceipt, Restart};
 use std::{marker::PhantomData, path::Path};
 use windows::{
     Win32::{
@@ -22,6 +23,70 @@ use windows::{
     },
     core::{PCWSTR, w},
 };
+
+// A declined launch or missing permission is a separate, retryable outcome.
+// Keep its next action and classification tied to the same numeric code.
+enum Cause {
+    Cancelled,
+    Denied,
+    Restart(Restart),
+}
+
+fn classify(code: u32) -> Option<(Cause, &'static str)> {
+    Some(match code {
+        0x8a150005 | 0x8a15010c | 0x80070642 | 1602 => (
+            Cause::Cancelled,
+            "설치가 취소됐습니다. 필요할 때 다시 선택하세요.",
+        ),
+        0x800704c7 | 1223 => (
+            Cause::Denied,
+            "실행 또는 관리자 승인(UAC)이 취소됐습니다. 승인 창을 확인하세요.",
+        ),
+        0x8a150019 | 0x80070005 | 0x800702e4 | 5 | 740 => {
+            (Cause::Denied, "접근이 거부됐거나 관리자 권한이 필요합니다.")
+        }
+        0x8a15010a => (
+            Cause::Restart(Restart::BeforeInstall),
+            "Windows를 다시 시작한 뒤 설치하세요.",
+        ),
+        0x8a15010b | 1641 => (
+            Cause::Restart(Restart::Initiated),
+            "설치 프로그램이 다시 시작을 요청했습니다.",
+        ),
+        _ => return None,
+    })
+}
+
+pub(crate) fn advice(code: u32) -> Option<&'static str> {
+    classify(code).map(|(_, hint)| hint)
+}
+
+pub(crate) const PENDING_RESTART: u32 = 0x8a150109;
+
+/// Called in the process waiter, before it can release the installer lock.
+/// A late return must survive even when its join handle was detached.
+pub(crate) fn record_exit(receipt: &InstallerReceipt, code: u32) {
+    let reboot = matches!(code, 3010 | PENDING_RESTART)
+        || matches!(classify(code), Some((Cause::Restart(_), _)));
+    receipt.record(code, reboot);
+}
+
+pub(crate) fn failure(code: u32, message: String) -> InstallResult {
+    match classify(code) {
+        Some((Cause::Cancelled, _)) => InstallResult::Dismissed(message),
+        Some((Cause::Denied, _)) => InstallResult::Denied(message),
+        Some((Cause::Restart(reason), _)) => InstallResult::Reboot(reason, message),
+        None => InstallResult::Failed(message),
+    }
+}
+
+pub(crate) fn unverified(message: String, reboot: bool) -> InstallResult {
+    if reboot {
+        InstallResult::Reboot(Restart::PendingVerification, message)
+    } else {
+        InstallResult::Unconfirmed(message)
+    }
+}
 
 pub(crate) enum Options {
     Interactive,
@@ -96,7 +161,7 @@ impl Setup {
 
     // The installer manifest decides whether UAC is required. Never suppress
     // shell security prompts or pass an IPC-supplied verb or command line.
-    pub(crate) fn launch(&self) -> Result<u32, LaunchError> {
+    pub(crate) fn launch(&self, receipt: &InstallerReceipt) -> Result<u32, LaunchError> {
         let mut info = self.info();
         unsafe { ShellExecuteExW(&mut info) }
             .map_err(|e| LaunchError::Blocked(e.code().0 as u32))?;
@@ -111,7 +176,11 @@ impl Setup {
             let _ = CloseHandle(process);
             ok
         };
-        finished.then_some(code).ok_or(LaunchError::Unknown)
+        if !finished {
+            return Err(LaunchError::Unknown);
+        }
+        record_exit(receipt, code);
+        Ok(code)
     }
 
     #[cfg(test)]

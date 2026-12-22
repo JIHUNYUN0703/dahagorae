@@ -52,7 +52,7 @@ impl UtilityPort for Mock {
         }
         self.starts.fetch_add(1, Ordering::Relaxed);
         if self.stall {
-            return InstallResult::Stop("진행 상태 확인 필요".into());
+            return InstallResult::TimedOut(InstallerReceipt::default());
         }
         match app.id.as_str() {
             "Valve.Steam" => {
@@ -142,6 +142,62 @@ fn updates_only_never_installs_missing() {
     assert_eq!(q.jobs[0].phase, Phase::Skipped);
     assert_eq!(q.jobs[3].phase, Phase::Succeeded);
 }
+
+#[test]
+fn missing_at_execution_skips_the_bandizip_retry_and_only_installs_manual_kakao() {
+    const ZIP: &str = "Bandisoft.Bandizip";
+    const KAKAO: &str = "Kakao.KakaoTalk";
+    struct FailedUpdate;
+    impl UtilityPort for FailedUpdate {
+        async fn inspect(&self, app: &App) -> Availability {
+            availability(app, State::Update)
+        }
+        async fn install(
+            &self,
+            app: &App,
+            action: Action,
+            _: &Availability,
+            _: &mut InstallProgress<'_>,
+        ) -> InstallResult {
+            assert_eq!((app.id.as_str(), action), (ZIP, Action::Upgrade));
+            InstallResult::Failed("업데이트 실패".into())
+        }
+    }
+
+    let mut first = Queue::new(&[ZIP.into()], Mode::Updates).unwrap();
+    ready(first.run(&FailedUpdate, || false, |_| {}));
+    assert_eq!(first.retry_ids(), [ZIP]);
+    let id = first.batch_id;
+    let mut retry = Queue::new(&[ZIP.into()], Mode::Updates)
+        .unwrap()
+        .following(Some(&mut first), Some(id))
+        .unwrap();
+    let missing = Mock::default();
+    let zip = availability(lookup(ZIP).unwrap(), State::Missing);
+    assert!(matches!(decide(retry.mode, &zip), Decision::Skip(_)));
+    ready(retry.run(&missing, || false, |_| {}));
+    assert_eq!(retry.jobs[0].phase, Phase::Skipped);
+    assert_eq!(
+        retry.jobs[0].version.as_ref().unwrap().state,
+        State::Missing
+    );
+    assert!(retry.jobs[0].message.contains("업데이트에서 제외"));
+    assert!(retry.log.iter().any(|e| e.message == "업데이트 실패"));
+    assert_eq!(missing.starts.load(Ordering::Relaxed), 0);
+
+    let mut manual = Queue::new(&[KAKAO.into()], Mode::Ensure)
+        .unwrap()
+        .following(Some(&mut retry), None)
+        .unwrap();
+    let kakao = availability(lookup(KAKAO).unwrap(), State::Missing);
+    assert_eq!(decide(manual.mode, &kakao), Decision::Run(Action::Install));
+    ready(manual.run(&missing, || false, |_| {}));
+    assert_eq!(manual.jobs[0].id, KAKAO);
+    assert_eq!(manual.jobs[0].phase, Phase::Succeeded);
+    assert_eq!(missing.checks.load(Ordering::Relaxed), 2);
+    assert_eq!(missing.starts.load(Ordering::Relaxed), 1);
+}
+
 #[test]
 fn cancel_after_check_does_not_start_installer() {
     let mut q = queue(Mode::Ensure);
@@ -245,13 +301,444 @@ fn installer_timeout_cannot_overlap_next_install() {
         ..Mock::default()
     };
     ready(q.run(&port, || false, |_| {}));
-    assert_eq!(q.jobs[0].phase, Phase::Unconfirmed);
+    assert_eq!(q.jobs[0].phase, Phase::TimedOut);
+    assert!(q.jobs[0].message.contains("30분"));
+    assert!(q.jobs[0].message.contains("설치 창"));
+    assert_eq!(port.starts.load(Ordering::Relaxed), 1);
+    assert_eq!(port.checks.load(Ordering::Relaxed), 1);
     let version = q.jobs[0].version.as_ref().unwrap();
     assert_eq!(version.state, State::Unknown);
     assert!(version.installed.is_none());
     assert!(matches!(decide(Mode::Ensure, version), Decision::Fail(_)));
-    assert!(q.stopping && q.jobs[1..].iter().all(|j| j.phase == Phase::Cancelled));
+    assert!(q.stopping && q.jobs[1..].iter().all(|j| j.phase == Phase::Stopped));
+    assert!(q.retry_ids().is_empty());
     assert_eq!(q.done, 5);
+}
+
+struct Simulate<F>(F);
+impl<F: Fn(&App) -> InstallResult + Sync> UtilityPort for Simulate<F> {
+    async fn inspect(&self, app: &App) -> Availability {
+        availability(app, State::Missing)
+    }
+    async fn install(
+        &self,
+        app: &App,
+        _: Action,
+        _: &Availability,
+        _: &mut InstallProgress<'_>,
+    ) -> InstallResult {
+        (self.0)(app)
+    }
+}
+
+fn simulate(q: &mut Queue, install: impl Fn(&App) -> InstallResult + Sync) {
+    let mut last_revision = None;
+    ready(q.run(
+        &Simulate(install),
+        || false,
+        |event| {
+            assert!(last_revision.is_none_or(|r| event.revision > r));
+            last_revision = Some(event.revision);
+        },
+    ));
+    assert_eq!(q.done, q.jobs.len());
+}
+
+#[test]
+fn six_apps_retry_only_one_keeps_five_successes_their_reboot_and_the_original_error() {
+    let ids: Vec<_> = CATALOG
+        .iter()
+        .filter(|a| a.packs.contains(&"기본"))
+        .map(|a| a.id.clone())
+        .collect();
+    let mut initial = Queue::new(&ids, Mode::Ensure).unwrap();
+    let failed = "Bandisoft.BandiView";
+    simulate(&mut initial, |app| {
+        if app.id == failed {
+            InstallResult::ManualDownload("종료 코드 0x8A150011\nSHA-256 불일치".into())
+        } else {
+            InstallResult::Verified(availability(app, State::Current), app.id == "Valve.Steam")
+        }
+    });
+    assert_eq!(
+        initial
+            .jobs
+            .iter()
+            .filter(|j| j.phase == Phase::Succeeded)
+            .count(),
+        5
+    );
+    assert_eq!(initial.retry_ids(), [failed]);
+    assert!(initial.reboot_required);
+    let batch = initial.batch_id;
+    let mut retry = Queue::new(&initial.retry_ids(), initial.mode)
+        .unwrap()
+        .following(Some(&mut initial), Some(batch))
+        .unwrap();
+    assert_eq!(retry.done, 5);
+    assert!(retry.reboot_required && retry.revision > initial.revision);
+    assert_eq!(retry.batch_id, initial.batch_id);
+    assert_eq!(
+        retry
+            .jobs
+            .iter()
+            .filter(|j| j.phase == Phase::Queued)
+            .count(),
+        1
+    );
+    simulate(&mut retry, |app| {
+        assert_eq!(app.id, failed);
+        InstallResult::Verified(availability(app, State::Current), false)
+    });
+    assert_eq!((retry.jobs.len(), retry.done, retry.retries), (6, 6, 1));
+    assert!(
+        retry
+            .jobs
+            .iter()
+            .all(|j| j.phase == Phase::Succeeded && !j.manual_download)
+    );
+    assert_eq!(retry.jobs.iter().filter(|j| j.reboot).count(), 1);
+    assert!(retry.reboot_required);
+    assert!(retry.retry_ids().is_empty());
+    let attempts: Vec<_> = retry
+        .log
+        .iter()
+        .filter(|e| e.id == failed && e.phase.finished())
+        .collect();
+    assert_eq!(attempts.len(), 2);
+    assert_eq!((attempts[0].attempt, attempts[0].phase), (1, Phase::Failed));
+    assert!(attempts[0].manual_download && attempts[0].message.contains("0x8A150011"));
+    assert_eq!(
+        (attempts[1].attempt, attempts[1].phase),
+        (2, Phase::Succeeded)
+    );
+    assert_eq!(
+        retry
+            .log
+            .iter()
+            .filter(|e| e.phase == Phase::Succeeded)
+            .count(),
+        6
+    );
+    let other = Queue::new(&["Git.Git".into()], Mode::Ensure)
+        .unwrap()
+        .following(Some(&mut retry), None)
+        .unwrap();
+    assert!(other.reboot_required && other.batch_id > retry.batch_id);
+    assert_eq!(
+        (other.retries, other.jobs.len(), other.log.len()),
+        (0, 1, 0)
+    );
+}
+
+#[test]
+fn retry_requires_current_failed_set_and_mode_and_never_counts_an_app_twice() {
+    let ids = ["Valve.Steam", "Kakao.KakaoTalk"].map(str::to_owned);
+    let mut q = Queue::new(&ids, Mode::Ensure).unwrap();
+    let next = |mode| Queue::new(&ids[..1], mode).unwrap();
+    assert!(next(Mode::Ensure).following(None, Some(1)).is_err());
+    assert!(next(Mode::Ensure).following(Some(&mut q), None).is_err());
+    simulate(&mut q, |app| {
+        if app.id == ids[0] {
+            InstallResult::Denied("관리자 승인 취소".into())
+        } else {
+            InstallResult::Verified(availability(app, State::Current), false)
+        }
+    });
+    assert_eq!(q.jobs[0].phase, Phase::Denied);
+    assert_eq!(q.jobs[1].phase, Phase::Succeeded);
+    assert_eq!(q.retry_ids(), ids[..1]);
+    assert!(
+        Queue::new(&ids, Mode::Ensure)
+            .unwrap()
+            .following(Some(&mut q), Some(1))
+            .is_err()
+    );
+    assert!(
+        next(Mode::Updates)
+            .following(Some(&mut q), Some(1))
+            .is_err()
+    );
+    assert!(next(Mode::Ensure).following(Some(&mut q), Some(2)).is_err());
+    for attempt in 2..=4 {
+        q = next(Mode::Ensure).following(Some(&mut q), Some(1)).unwrap();
+        assert_eq!(
+            (q.jobs[0].attempt, q.jobs[1].attempt, q.done),
+            (attempt, 1, 1)
+        );
+        simulate(&mut q, |app| {
+            assert_eq!(app.id, ids[0]);
+            if attempt == 4 {
+                InstallResult::Verified(availability(app, State::Current), false)
+            } else {
+                InstallResult::Failed(format!("오류 {attempt}"))
+            }
+        });
+    }
+    assert_eq!((q.retries, q.done, q.jobs.len()), (3, 2, 2));
+    assert_eq!(
+        q.log.iter().filter(|e| e.phase == Phase::Succeeded).count(),
+        2
+    );
+    assert!(
+        !q.log
+            .iter()
+            .any(|entry| entry.id == ids[1] && entry.attempt != 1)
+    );
+    assert!(next(Mode::Ensure).following(Some(&mut q), Some(1)).is_err());
+}
+
+#[test]
+fn last_app_timeout_is_not_a_cancellation_and_needs_a_conclusive_fresh_scan() {
+    let ids = ["Valve.Steam", "Kakao.KakaoTalk"].map(str::to_owned);
+    let mut q = Queue::new(&ids, Mode::Ensure).unwrap();
+    simulate(&mut q, |app| {
+        if app.id == ids[0] {
+            InstallResult::Verified(availability(app, State::Current), false)
+        } else {
+            InstallResult::TimedOut(InstallerReceipt::default())
+        }
+    });
+    assert_eq!(
+        (q.jobs[0].phase, q.jobs[1].phase),
+        (Phase::Succeeded, Phase::TimedOut)
+    );
+    assert_eq!(
+        serde_json::to_value(&q).unwrap()["jobs"][1]["phase"],
+        "timedOut"
+    );
+    assert!(q.retry_ids().is_empty());
+    let resubmit = |q: &mut Queue| {
+        Queue::new(&ids[1..], Mode::Ensure)
+            .unwrap()
+            .following(Some(q), None)
+    };
+    assert!(resubmit(&mut q).is_err());
+    let mut other = Queue::new(&ids[..1], Mode::Ensure)
+        .unwrap()
+        .following(Some(&mut q), None)
+        .unwrap();
+    simulate(&mut other, |app| {
+        InstallResult::Verified(availability(app, State::Current), false)
+    });
+    let revision = other.revision;
+    for state in [State::Unknown, State::Unavailable] {
+        other.rechecked(&availability(lookup(&ids[1]).unwrap(), state));
+        assert!(resubmit(&mut other).is_err());
+        assert_eq!(other.revision, revision);
+    }
+    other.rechecked(&availability(lookup(&ids[1]).unwrap(), State::Missing));
+    assert!(resubmit(&mut other).is_ok());
+    assert_eq!(other.revision, revision + 1);
+    assert_eq!(q.jobs[1].phase, Phase::TimedOut);
+}
+
+#[test]
+fn late_exit_is_bound_to_the_timed_out_job_and_keeps_reboot_across_scans_and_batches() {
+    for (id, code, next_batch) in [
+        ("Valve.Steam", 0x8a150109, false),
+        ("ieumoffice", 3010, true),
+        ("Bandisoft.BandiView", 3010, false),
+    ] {
+        let app = lookup(id).unwrap();
+        let request = || Queue::new(&[id.into()], Mode::Ensure).unwrap();
+        let mut q = request();
+        let receipt = InstallerReceipt::default();
+        simulate(&mut q, |_| InstallResult::TimedOut(receipt.clone()));
+        let initial_revision = q.revision;
+        q.collect_late_exits();
+        assert_eq!(q.revision, initial_revision);
+        assert!(!q.reboot_required);
+        assert!(q.blocked_ids.contains(id));
+        assert!(
+            serde_json::to_value(&q).unwrap()["jobs"][0]
+                .get("receipt")
+                .is_none()
+        );
+
+        receipt.record(code, true);
+        receipt.record(0, false);
+        let next = if next_batch {
+            Some(
+                Queue::new(&["Git.Git".into()], Mode::Ensure)
+                    .unwrap()
+                    .following(Some(&mut q), None)
+                    .unwrap(),
+            )
+        } else {
+            q.rechecked(&availability(app, State::Missing));
+            None
+        };
+        assert_eq!(q.revision, initial_revision + 1);
+        assert!(q.reboot_required && q.jobs[0].reboot);
+        assert_eq!(q.jobs[0].phase, Phase::TimedOut);
+        assert_eq!(q.jobs[0].version.as_ref().unwrap().state, State::Unknown);
+        assert!(q.retry_ids().is_empty());
+        q.collect_late_exits();
+        assert_eq!(q.revision, initial_revision + 1);
+        let log = &q.log.last().unwrap().message;
+        assert!(log.contains("30분") && log.contains("재부팅"));
+        assert_eq!(log.matches(&format!("0x{code:08X}")).count(), 1);
+
+        let mut current = next.unwrap_or(q);
+        if next_batch {
+            simulate(&mut current, |a| {
+                InstallResult::Verified(availability(a, State::Current), false)
+            });
+        }
+        for state in [
+            State::Missing,
+            State::Update,
+            State::Unknown,
+            State::Unavailable,
+        ] {
+            current.rechecked(&availability(app, state));
+            assert!(current.reboot_required && current.blocked_ids.contains(id));
+            let reason = request().following(Some(&mut current), None).unwrap_err();
+            assert!(reason.contains("재부팅"));
+        }
+        current.rechecked(&availability(app, State::Current));
+        assert!(current.reboot_required && !current.blocked_ids.contains(id));
+    }
+}
+
+#[test]
+fn installer_cancellation_unverified_registration_and_unknown_exit_remain_distinct() {
+    let ids = [
+        "Valve.Steam",
+        "Kakao.KakaoTalk",
+        "Git.Git",
+        "OBSProject.OBSStudio",
+    ]
+    .map(str::to_owned);
+    let mut q = Queue::new(&ids, Mode::Ensure).unwrap();
+    simulate(&mut q, |app| match app.id.as_str() {
+        "Valve.Steam" => InstallResult::Dismissed("설치 취소".into()),
+        "Kakao.KakaoTalk" => InstallResult::Unconfirmed("버전 미확인".into()),
+        "Git.Git" => InstallResult::Stop("종료 미확인".into()),
+        _ => panic!("실행되지 않아야 할 설치"),
+    });
+    assert_eq!(
+        q.jobs.iter().map(|j| j.phase).collect::<Vec<_>>(),
+        [
+            Phase::Cancelled,
+            Phase::Unconfirmed,
+            Phase::Unconfirmed,
+            Phase::Stopped
+        ]
+    );
+    assert_eq!(
+        q.blocked_ids,
+        BTreeSet::from([ids[1].clone(), ids[2].clone()])
+    );
+    assert!(q.retry_ids().is_empty());
+}
+
+#[test]
+fn reboot_signal_is_not_proof_of_installation() {
+    let ids = ["Valve.Steam", "Kakao.KakaoTalk"].map(str::to_owned);
+    for (restart, first, second) in [
+        (
+            Restart::PendingVerification,
+            Phase::Unconfirmed,
+            Phase::Succeeded,
+        ),
+        (Restart::BeforeInstall, Phase::Failed, Phase::Succeeded),
+        (Restart::Initiated, Phase::Unconfirmed, Phase::Stopped),
+    ] {
+        let mut q = Queue::new(&ids, Mode::Ensure).unwrap();
+        simulate(&mut q, |app| {
+            if app.id == ids[0] {
+                InstallResult::Reboot(restart, "재부팅 필요".into())
+            } else {
+                InstallResult::Verified(availability(app, State::Current), false)
+            }
+        });
+        assert!(q.reboot_required && q.jobs[0].reboot);
+        assert_eq!((q.jobs[0].phase, q.jobs[1].phase), (first, second));
+        if first == Phase::Unconfirmed {
+            let app = lookup(&ids[0]).unwrap();
+            let mut next = Queue::new(&ids[1..], Mode::Ensure)
+                .unwrap()
+                .following(Some(&mut q), None)
+                .unwrap();
+            for state in [State::Missing, State::Update] {
+                next.rechecked(&availability(app, state));
+                assert!(next.blocked_ids.contains(&app.id));
+            }
+            next.rechecked(&availability(app, State::Current));
+            assert!(next.blocked_ids.is_empty());
+            assert!(next.reboot_required);
+        }
+    }
+}
+
+#[test]
+fn before_install_reboot_blocks_immediate_retry_without_blocking_other_retries() {
+    let steam = "Valve.Steam".to_owned();
+    let kakao = "Kakao.KakaoTalk".to_owned();
+    let mut single = Queue::new(std::slice::from_ref(&steam), Mode::Ensure).unwrap();
+    simulate(&mut single, |_| {
+        InstallResult::Reboot(
+            Restart::BeforeInstall,
+            "Windows를 다시 시작한 뒤 설치하세요.".into(),
+        )
+    });
+    assert!(single.reboot_required && single.jobs[0].reboot);
+    assert_eq!(single.jobs[0].phase, Phase::Failed);
+    assert!(single.blocked_ids.contains(&steam));
+    assert!(single.retry_ids().is_empty());
+    let batch = single.batch_id;
+    assert!(
+        Queue::new(std::slice::from_ref(&steam), Mode::Ensure)
+            .unwrap()
+            .following(Some(&mut single), Some(batch))
+            .is_err()
+    );
+    let reason = Queue::new(std::slice::from_ref(&steam), Mode::Ensure)
+        .unwrap()
+        .following(Some(&mut single), None)
+        .unwrap_err();
+    assert!(reason.contains("재부팅"));
+    let app = lookup(&steam).unwrap();
+    for state in [State::Missing, State::Update, State::Unknown] {
+        single.rechecked(&availability(app, state));
+        assert!(single.blocked_ids.contains(&steam));
+    }
+    single.rechecked(&availability(app, State::Current));
+    assert!(!single.blocked_ids.contains(&steam) && single.reboot_required);
+
+    // A non-reboot failure in the same batch remains retryable while the reboot-blocked app stays locked.
+    let ids = [steam.clone(), kakao.clone()];
+    let mut mixed = Queue::new(&ids, Mode::Ensure).unwrap();
+    simulate(&mut mixed, |a| {
+        if a.id == steam {
+            InstallResult::Reboot(
+                Restart::BeforeInstall,
+                "Windows를 다시 시작한 뒤 설치하세요.".into(),
+            )
+        } else {
+            InstallResult::Failed("네트워크 오류".into())
+        }
+    });
+    assert_eq!(mixed.retry_ids(), [kakao.as_str()]);
+    assert!(mixed.blocked_ids.contains(&steam) && !mixed.blocked_ids.contains(&kakao));
+    let batch = mixed.batch_id;
+    let mut retry = Queue::new(std::slice::from_ref(&kakao), Mode::Ensure)
+        .unwrap()
+        .following(Some(&mut mixed), Some(batch))
+        .unwrap();
+    simulate(&mut retry, |a| {
+        assert_eq!(a.id, kakao);
+        InstallResult::Verified(availability(a, State::Current), false)
+    });
+    assert_eq!(
+        (retry.jobs[0].phase, retry.jobs[1].phase),
+        (Phase::Failed, Phase::Succeeded)
+    );
+    assert!(retry.jobs[0].reboot && retry.reboot_required);
+    assert!(retry.blocked_ids.contains(&steam));
+    assert!(retry.retry_ids().is_empty());
 }
 
 #[test]
@@ -276,6 +763,8 @@ fn default_sections_are_minimal_and_only_standard_apps_are_in_packs() {
         "Microsoft.DirectX",
         "Nvidia.NvidiaApp",
         "Adobe.Acrobat.Reader.64-bit",
+        "REALiX.HWiNFO",
+        "CPUID.HWMonitorPro",
     ] {
         assert!(lookup(id).is_none(), "{id}");
         assert!(Queue::new(&[id.into()], Mode::Ensure).is_err());
@@ -319,7 +808,7 @@ fn two_presets_have_exact_members_in_grid_order_and_leave_individual_apps_out() 
     let checks = [
         "CPUID.CPU-Z",
         "TechPowerUp.GPU-Z",
-        "REALiX.HWiNFO",
+        "CPUID.HWMonitor",
         "CrystalDewWorld.CrystalDiskInfo",
         "CrystalDewWorld.CrystalDiskMark",
     ];
@@ -354,6 +843,25 @@ fn two_presets_have_exact_members_in_grid_order_and_leave_individual_apps_out() 
         queue.jobs.iter().map(|j| j.id.as_str()).collect::<Vec<_>>(),
         essentials
     );
+}
+
+#[test]
+fn hwmonitor_free_is_the_only_monitor_in_the_builtin_inspection_queue() {
+    let id = "CPUID.HWMonitor";
+    let monitor = lookup(id).unwrap();
+    assert_eq!(monitor.name, "HWMonitor Free");
+    assert_eq!(monitor.source, Source::Winget);
+    assert_eq!(monitor.packs, ["점검"]);
+    assert_eq!(monitor.alternate, None);
+    assert_eq!(CATALOG.iter().filter(|a| a.id.starts_with(id)).count(), 1);
+    for mode in [Mode::Ensure, Mode::Updates] {
+        let queue = Queue::new(&[id.into()], mode).unwrap();
+        assert_eq!(queue.mode, mode);
+        assert_eq!(queue.jobs[0].id, id);
+        for retired in ["REALiX.HWiNFO", "CPUID.HWMonitorPro"] {
+            assert!(Queue::new(&[retired.into()], mode).is_err());
+        }
+    }
 }
 
 #[test]

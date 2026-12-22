@@ -34,6 +34,18 @@ pub struct Check {
     pub detail: String,
     pub source: &'static str,
     pub link: Option<&'static str>,
+    // Only explicitly projected settings can contribute details to the card.
+    #[serde(skip)]
+    card_detail: Option<String>,
+}
+
+impl Check {
+    pub(crate) fn card_caption(&self) -> String {
+        match &self.card_detail {
+            Some(text) => format!("{} · {text}", self.title),
+            None => self.title.into(),
+        }
+    }
 }
 
 fn describe(mut lines: Vec<String>, partial: bool) -> String {
@@ -60,7 +72,7 @@ pub fn evaluate(inv: &Inventory) -> Vec<Check> {
     use Feed::*;
     vec![
         clock(inv.get(Modules)),
-        channels(inv.get(Modules)),
+        modules(inv.get(Modules)),
         drivers(inv.get(Devices)),
         refresh(inv.get(Displays)),
         layout(inv.get(Layout)),
@@ -95,49 +107,76 @@ fn clock(data: &Reading) -> Check {
     if low {
         lines.push("XMP/EXPO 설정을 확인하세요.".into());
     }
+    let detail = describe(lines, partial);
     Check {
         title: "메모리 클럭",
+        card_detail: low.then(|| detail.clone()),
         level: verdict(low, partial),
-        detail: describe(lines, partial),
+        detail,
         source: "Win32_PhysicalMemory.SMBIOSMemoryType / ConfiguredClockSpeed",
         link: None,
     }
 }
 
-fn channels(data: &Reading) -> Check {
+fn modules(data: &Reading) -> Check {
     let count = data.rows.len();
-    let (level, detail) = if data.incomplete() {
-        (Unknown, "모듈 수 미확인".into())
-    } else if count == 1 {
-        (
-            Review,
-            "모듈 1개 · 싱글 채널 구성 여부를 확인하세요.".into(),
-        )
+    let sizes: BTreeSet<_> = data
+        .rows
+        .iter()
+        .filter_map(|r| r.positive("Capacity"))
+        .collect();
+    let rates: BTreeSet<_> = data.rows.iter().filter_map(Row::speed).collect();
+    let missing_capacity = data.rows.iter().any(|r| r.positive("Capacity").is_none());
+    let missing_speed = data.rows.iter().any(|r| r.speed().is_none());
+    let partial = data.incomplete() || missing_capacity || missing_speed;
+    let odd = !data.incomplete() && count > 1 && !count.is_multiple_of(2);
+    let mismatch = sizes.len() > 1 || rates.len() > 1;
+    let mut notes = vec![match count {
+        0 => "모듈 수 미확인".into(),
+        n if data.incomplete() => format!("조회된 모듈 {n}개 · 전체 수 미확인"),
+        n => format!("모듈 {n}개"),
+    }];
+    // Only compare known values. An unavailable speed cannot erase a measured
+    // capacity difference, or vice versa. A partial list never proves a match.
+    if mismatch {
+        notes.push(
+            match (sizes.len() > 1, rates.len() > 1) {
+                (true, true) => "용량·설정 속도 불일치",
+                (true, false) => "용량 불일치",
+                _ => "설정 속도 불일치",
+            }
+            .into(),
+        );
+    } else if !partial {
+        notes.push(
+            match count {
+                1 => "모듈 구성을 확인하세요.",
+                _ if odd => "용량·설정 속도 일치",
+                _ => "모듈 구성 일치 (용량·설정 속도)",
+            }
+            .into(),
+        );
+    }
+    if missing_capacity {
+        notes.push("일부 용량 미확인".into());
+    }
+    if missing_speed {
+        notes.push("일부 설정 속도 미확인".into());
+    }
+    if odd {
+        notes.push("구성 및 채널 모드를 확인하세요.".into());
+    }
+    let detail = notes.join(" · ");
+    let level = if partial {
+        Unknown
+    } else if count == 1 || odd || mismatch {
+        Review
     } else {
-        let sizes: BTreeSet<_> = data
-            .rows
-            .iter()
-            .filter_map(|r| r.positive("Capacity"))
-            .collect();
-        let rates: BTreeSet<_> = data.rows.iter().filter_map(Row::speed).collect();
-        let partial = data
-            .rows
-            .iter()
-            .any(|r| r.positive("Capacity").is_none() || r.speed().is_none());
-        let message = match (sizes.len() > 1, rates.len() > 1) {
-            (true, true) => "용량·설정 속도 불일치",
-            (true, false) => "용량 불일치",
-            (false, true) => "설정 속도 불일치",
-            _ if partial => "일부 정보 미확인",
-            _ => "용량·설정 속도 일치",
-        };
-        (
-            verdict(sizes.len() > 1 || rates.len() > 1, partial),
-            format!("모듈 {count}개 · {message}"),
-        )
+        Good
     };
     Check {
-        title: "메모리 채널 구성",
+        title: "메모리 모듈 구성",
+        card_detail: Some(detail.clone()),
         level,
         detail,
         source: "Win32_PhysicalMemory 모듈 수 / Capacity / ConfiguredClockSpeed",
@@ -152,6 +191,7 @@ pub fn problem(code: Option<u64>) -> bool {
 fn drivers(data: &Reading) -> Check {
     let mut partial = data.incomplete();
     let mut warning = false;
+    let mut codes = BTreeSet::new();
     let mut disabled = 0;
     let mut lines = vec![];
     for row in &data.rows {
@@ -159,6 +199,7 @@ fn drivers(data: &Reading) -> Check {
             Some(0) => (),
             Some(22) => disabled += 1,
             Some(n) if problem(Some(n)) => {
+                codes.insert(n);
                 let name = row.text("Name").unwrap_or_else(|| "장치명 미확인".into());
                 let detail = match n {
                     28 => " · 드라이버 미설치",
@@ -182,8 +223,21 @@ fn drivers(data: &Reading) -> Check {
     if disabled > 0 {
         lines.push(format!("수동 비활성화 {disabled}개 제외"));
     }
+    // The local detail can contain a device or account name. Only forward
+    // the documented error categories here, never the provider's strings.
+    let mut safe = vec![];
+    if codes.remove(&28) {
+        safe.push("드라이버 미설치 (코드 28)".into());
+    }
+    if codes.remove(&43) {
+        safe.push("장치 오류 (코드 43)".into());
+    }
+    if !codes.is_empty() {
+        safe.push("기타 장치 오류".into());
+    }
     Check {
         title: "장치 드라이버 상태",
+        card_detail: (!safe.is_empty()).then(|| describe(safe, partial)),
         level,
         detail: describe(lines, partial),
         source: "Win32_PnPEntity.ConfigManagerErrorCode / Name",
@@ -205,7 +259,7 @@ pub fn max_refresh(
 
 fn refresh(data: &Reading) -> Check {
     let mut partial = data.incomplete();
-    let mut lower = false;
+    let mut lower = vec![];
     let mut lines = vec![];
     for (i, row) in data.rows.iter().enumerate() {
         let valid = |key| row.positive(key).filter(|&v| v < u32::MAX as u64);
@@ -213,11 +267,6 @@ fn refresh(data: &Reading) -> Check {
         let now = valid("Current").filter(|&v| v > 1);
         let max = valid("Maximum")
             .filter(|&v| resolution.is_some() && v > 1 && now.is_none_or(|n| n <= v));
-        if let Some((a, b)) = now.zip(max) {
-            lower |= a < b;
-        } else {
-            partial = true;
-        }
         let hz = |s: Option<u64>| s.map_or("미확인".into(), |n| format!("{n} Hz"));
         let name = if data.rows.len() > 1 {
             format!("화면 {} · ", i + 1)
@@ -225,11 +274,18 @@ fn refresh(data: &Reading) -> Check {
             String::new()
         };
         let res = resolution.map_or("해상도 미확인".into(), |(w, h)| format!("{w}×{h}"));
-        lines.push(format!("{name}{res} · 현재 {} / 최대 {}", hz(now), hz(max)));
+        let line = format!("{name}{res} · 현재 {} / 최대 {}", hz(now), hz(max));
+        match now.zip(max) {
+            Some((a, b)) if a < b => lower.push(line.clone()),
+            None => partial = true,
+            _ => {}
+        }
+        lines.push(line);
     }
     Check {
         title: "모니터 주사율",
-        level: verdict(lower, partial),
+        level: verdict(!lower.is_empty(), partial),
+        card_detail: (!lower.is_empty()).then(|| describe(lower, partial)),
         detail: describe(lines, partial),
         source: "EnumDisplaySettingsW · 현재 모드 / 동일 해상도 지원 모드",
         link: Some("display"),
@@ -239,7 +295,8 @@ fn refresh(data: &Reading) -> Check {
 fn layout(data: &Reading) -> Check {
     const TEN_GB: u64 = 10_000_000_000;
     let mut partial = data.incomplete();
-    let mut warning = false;
+    let mut raw = false;
+    let mut unallocated = false;
     let mut lines = vec![];
     for row in &data.rows {
         let name = row
@@ -250,7 +307,7 @@ fn layout(data: &Reading) -> Check {
             });
         let style = match row.num("PartitionStyle") {
             Some(0) => {
-                warning = true;
+                raw = true;
                 "RAW 미초기화"
             }
             Some(1) => "MBR",
@@ -268,15 +325,23 @@ fn layout(data: &Reading) -> Check {
             Some(n) if n < 10_000_000 => crate::hardware::bytes(n, false),
             Some(n) if (TEN_GB - 5_000_000..TEN_GB).contains(&n) => "10 GB 미만".into(),
             Some(n) => {
-                warning |= n >= TEN_GB;
+                unallocated |= n >= TEN_GB;
                 format!("{} GB", decimal(n as f64 / 1e9))
             }
         };
         lines.push(format!("{name} · {style} · 최대 연속 미할당 {extent}"));
     }
+    let mut safe = vec![];
+    if raw {
+        safe.push("RAW 미초기화".into());
+    }
+    if unallocated {
+        safe.push("연속 미할당 공간 10 GB 이상".into());
+    }
     Check {
         title: "미할당 디스크",
-        level: if warning {
+        card_detail: (!safe.is_empty()).then(|| describe(safe, partial)),
+        level: if raw || unallocated {
             Warning
         } else {
             verdict(false, partial)
@@ -289,6 +354,7 @@ fn layout(data: &Reading) -> Check {
 fn space(data: &Reading) -> Check {
     let pair = data
         .single()
+        .filter(|_| data.issue.is_none())
         .and_then(|r| r.num("FreeSpace").zip(r.positive("Size")))
         .filter(|(f, s)| f <= s);
     let (level, detail) = match pair {
@@ -312,6 +378,7 @@ fn space(data: &Reading) -> Check {
     };
     Check {
         title: "시스템 드라이브 여유",
+        card_detail: (level == Review).then(|| "남은 공간 20% 미만".into()),
         level,
         detail,
         source: "Win32_LogicalDisk (C:) · FreeSpace / Size",
@@ -319,13 +386,18 @@ fn space(data: &Reading) -> Check {
     }
 }
 fn boot(data: &Reading) -> Check {
-    let (level, detail) = match data.single().and_then(|r| r.num("UEFISecureBootEnabled")) {
+    let (level, detail) = match data
+        .single()
+        .filter(|_| data.issue.is_none())
+        .and_then(|r| r.num("UEFISecureBootEnabled"))
+    {
         Some(1) => (Good, "활성"),
         Some(0) => (Info, "비활성"),
         _ => (Unknown, "미확인"),
     };
     Check {
         title: "Secure Boot",
+        card_detail: (level == Info).then(|| "비활성".into()),
         level,
         detail: detail.into(),
         source: r"HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State\UEFISecureBootEnabled",

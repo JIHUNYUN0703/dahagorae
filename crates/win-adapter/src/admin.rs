@@ -279,7 +279,11 @@ impl RestorePoint {
     fn begin(&mut self) -> Result<u8> {
         let last = latest_restore_sequence().ok_or(POINT_ERROR)?;
         let mut description = [0u16; 256];
-        let label = wide("다하고래 v0.3 · Windows 설정 변경 전");
+        let label = wide(concat!(
+            "다하고래 v",
+            env!("CARGO_PKG_VERSION"),
+            " · Windows 설정 변경 전"
+        ));
         description[..label.len()].copy_from_slice(&label);
         let request = RESTOREPOINTINFOW {
             dwEventType: BEGIN_SYSTEM_CHANGE,

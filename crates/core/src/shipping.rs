@@ -1,7 +1,7 @@
 use crate::{
+    assessment::Assessment,
     hardware::{Fact, PartKind, Report},
     privacy::safe_label,
-    quality::Level,
 };
 use serde::Serialize;
 
@@ -13,16 +13,12 @@ pub struct CardLine {
     pub detail: Option<String>,
 }
 #[derive(Debug, Clone, Serialize)]
-pub struct Count {
-    pub level: Level,
-    pub label: &'static str,
-    pub count: usize,
-}
-#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Card {
     pub lines: Vec<CardLine>,
-    pub summary: Vec<Count>,
-    pub attention: Vec<String>,
+    pub assessment: Assessment,
+    pub detected_at: String,
+    pub version: &'static str,
     pub memo: Option<String>,
 }
 
@@ -35,6 +31,30 @@ fn field(fact: &Fact) -> String {
 
 impl Card {
     pub fn create(report: &Report, memo: &str) -> Result<Self, &'static str> {
+        Self::at(report, memo, "")
+    }
+    /// Accept only the local timestamp captured with this generation.
+    pub fn at(report: &Report, memo: &str, timestamp: &str) -> Result<Self, &'static str> {
+        let detected_at = if timestamp.len() == 15
+            && timestamp.bytes().enumerate().all(|(i, c)| {
+                if i == 8 {
+                    c == b'_'
+                } else {
+                    c.is_ascii_digit()
+                }
+            }) {
+            format!(
+                "{}-{}-{} {}:{}:{}",
+                &timestamp[..4],
+                &timestamp[4..6],
+                &timestamp[6..8],
+                &timestamp[9..11],
+                &timestamp[11..13],
+                &timestamp[13..]
+            )
+        } else {
+            "미확인".into()
+        };
         if memo.encode_utf16().count() > 160 {
             return Err("메모는 160자까지 입력할 수 있습니다.");
         }
@@ -83,10 +103,21 @@ impl Card {
                         .filter(|f| f.label.starts_with("모듈 ") && f.label.ends_with("설정 속도"))
                         .map(field)
                         .collect::<Vec<_>>();
-                    (
-                        get("설치된 RAM"),
-                        format!("설정 속도 {}", rates.join(" / ")),
-                    )
+                    let capacity = part
+                        .facts
+                        .first()
+                        .map(field)
+                        .unwrap_or_else(|| "미확인".into());
+                    let value = if part
+                        .facts
+                        .first()
+                        .is_some_and(|f| f.label == "RAM 모듈 합계")
+                    {
+                        format!("{capacity} (모듈 합계)")
+                    } else {
+                        capacity
+                    };
+                    (value, format!("설정 속도 {}", rates.join(" / ")))
                 }
                 PartKind::Disk => (
                     get("모델명"),
@@ -114,44 +145,21 @@ impl Card {
                 detail: Some(detail),
             });
         }
-        let mut summary = vec![];
-        let mut attention = vec![];
-        for level in Level::ALL {
-            let count = report.checks.iter().filter(|c| c.level == level).count();
-            if count > 0 || !matches!(level, Level::Info | Level::Unknown) {
-                summary.push(Count {
-                    level,
-                    label: level.label(),
-                    count,
-                });
-            }
-        }
-        for level in [Level::Warning, Level::Review, Level::Unknown, Level::Info] {
-            let titles = report
-                .checks
-                .iter()
-                .filter(|c| c.level == level)
-                .map(|c| {
-                    if level == Level::Info && c.title == "Secure Boot" {
-                        "Secure Boot 비활성"
-                    } else {
-                        c.title
-                    }
-                })
-                .collect::<Vec<_>>();
-            if !titles.is_empty() {
-                attention.push(format!("{}  {}", level.label(), titles.join(", ")));
-            }
-        }
         Ok(Self {
             lines,
-            summary,
-            attention,
+            assessment: report.assessment.clone(),
+            detected_at,
+            version: crate::DISPLAY_VERSION,
             memo,
         })
     }
     pub fn text(&self) -> String {
         let mut rows = vec!["【 🐋 다하고래 · PC 출고 카드 】".to_owned(), String::new()];
+        rows.push(format!(
+            "감지 일시  {} · 다하고래 v{}",
+            self.detected_at, self.version
+        ));
+        rows.push(String::new());
         for line in &self.lines {
             let mut row = format!("{}  {}", line.title, line.value);
             if let Some(detail) = &line.detail {
@@ -160,20 +168,31 @@ impl Card {
             }
             rows.push(row);
         }
-        let summary = self
+        let a = &self.assessment;
+        let summary = a
             .summary
             .iter()
             .map(|s| format!("{} {}", s.label, s.count))
             .collect::<Vec<_>>();
-        rows.extend([String::new(), format!("자동 검수  {}", summary.join(" · "))]);
-        rows.extend(self.attention.iter().cloned());
+        rows.extend([
+            String::new(),
+            format!("기본 설정 검수  {}", summary.join(" · ")),
+        ]);
+        rows.extend(a.attention.iter().cloned());
+        rows.push(format!("부품 정보 확인  {}", a.component_summary));
+        for finding in &a.components {
+            rows.push(format!("{}  {}", finding.level.label(), finding.message));
+        }
+        rows.push(format!("종합 결과  {}", a.verdict));
         if let Some(memo) = &self.memo {
             rows.extend([
                 String::new(),
-                "벤치마크 / 세팅 메모".into(),
+                "사용자 작성 · 벤치마크 / 세팅 메모".into(),
                 memo.replace('\n', "\r\n"),
             ]);
         }
+        rows.push(String::new());
+        rows.extend(a.scope.map(String::from));
         rows.join("\r\n")
     }
 }

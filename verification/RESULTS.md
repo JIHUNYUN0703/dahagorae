@@ -1,76 +1,267 @@
-# 다하고래 v0.3.0 검증 기록
+# 다하고래 v0.3.1 로컬 검증 결과
 
-[프로젝트 소개](../README.md) · [배포 노트](../docs/releases/v0.3.0.md) · [이전 빌드 검증 이력](HISTORY.md)
+[프로젝트 소개](../README.md) · [사용 가이드](../docs/USAGE.md) · [공개 v0.3.0 기록](v0.3.0.md) · [독립 환경 시험](E2E_PLAN.md)
 
-2026년 12월 18일에 검증한 Windows x64 배포본 기준입니다. 실행 파일은 GitHub Releases의 **v0.3.0 → Assets**에서 배포하는 파일입니다. 소스 저장소에는 [체크섬](../docs/releases/Dahagorae.exe.sha256)만 포함합니다.
+## Hotfix 3 · 2026년 12월 21일
 
-## 실행 파일
+**Rust 표준 라이브러리 고지 제목 중복 수정 후 로컬 자동 검사 260개 PASS, 실패 0개. Windows x64 릴리스 빌드 PASS · 미게시.** `main`의 `c52c6d28` 위에 기존 Hotfix 2·3과 반디집 버전 비교 수정을 보존했습니다. 화면 버전은 `v0.3.1 HF3`, 패키지와 EXE의 내부 버전은 `0.3.1`입니다.
 
-| 항목 | 확인 결과 |
+### 같은 버전의 빌드 구분
+
+| 검증 시점 | Rust | UI·배포 | 별도 외부 연동 | 통과 합계 | EXE 바이트 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| 초기 v0.3.1 기록 | 153 | 72 | 11 PASS | 236 | 19,178,496 |
+| Hotfix 1 독립 검증 | 160 | 77 | 11 NOT TESTED | 237 | 19,181,056 |
+| Hotfix 2 로컬 실측 | 162 | 81 | 11 NOT TESTED | 243 | 19,180,544 |
+| Hotfix 3 표시 변경 전 | 163 | 83 | 11 NOT TESTED | 246 | 19,181,056 |
+| Hotfix 3 표시 변경 후 | 164 | 83 | 11 NOT TESTED | 247 | 19,160,576 |
+| HF3 WinGet 버전 비교 수정 | 166 | 84 | 11 NOT TESTED | 250 | 19,162,624 |
+| HF3 HWMonitor Free 및 이용 조건 안내 | 169 | 90 | 11 NOT TESTED | 259 | 19,228,160 |
+| **HF3 Rust 고지 제목 중복 수정** | **169** | **91** | **11 NOT TESTED** | **260** | **19,228,160** |
+
+초기 236개에만 별도 외부 연동 11개가 포함됩니다. Hotfix 1은 독립 검증 인계 수치이며 Hotfix 2 착수 전에도 Rust 160개와 UI·배포 77개 통과를 확인했습니다. 이후 로컬 검사 합계에서 외부 연동, 독립 환경 시험, 반복·보조 검사와 빌드는 제외했습니다. Hotfix 1과 표시 변경 전 Hotfix 3은 버전과 파일 크기가 같아 SHA-256으로 구분합니다.
+
+| 빌드 | SHA-256 |
 | --- | --- |
-| 형식 | Windows GUI, x64, 제품명·설명·회사명 다하고래, 파일 버전 0.3.0 |
-| 크기 | 19,031,552바이트 |
-| SHA-256 | `1A8EEB2587D0FDABE6B550CBC4A422BEC3D8531DADD4D324859040CCA4A53584` |
-| LegalCopyright · OriginalFilename | `© 다하고래` · `Dahagorae.exe` |
-| 코드 서명 | 없음 |
+| 초기 v0.3.1 | `48DA9C977C099A528BE144C59DFB3F1FABEB7E5B5C8289834F0515B7728E1CA2` |
+| Hotfix 1 | `4E533A732FFF9B6F3498DA9D36C5FCCA7D23CD9FE03703D6FE04F8A537086542` |
+| Hotfix 2 | `9AA4D5AB9976E0587F83157AB8B66B2D60AFC9937A5D0041A84C2E9D29FE60F1` |
+| Hotfix 3 표시 변경 전 | `F5D3E4B1429FCF6C2EC66D359E8B5B2EAEA6CD877DD29D8DB4C4F540C5DD6A1D` |
+| Hotfix 3 표시 변경 후 | `3619AFC10735A2F281B9E36046B1D84E99E3B9F0D153907BE09DED914539D538` |
+| HF3 WinGet 버전 비교 수정 | `2C0D5B8B859F4EA2E79A63891028051CD0295FA946A75EDA26A6949F6F07C806` |
+| HF3 HWMonitor Free 및 이용 조건 안내 | `5E065B9876E3ECC784B02B2A6906706DFAC0C00B86B9120E530718AB8F9C0EBF` |
+| HF3 Rust 고지 제목 중복 수정 | `B64133A77F07802F3E909CAB2BEB4C111543FD3C4C066CEC19BE0E8EFBF62E3A` |
 
-빌드 결과인 `target/release/Dahagorae.exe`와 배포용 `Dahagorae.exe`는 전체 바이트가 일치했습니다. 별도 테스트용 ZIP에 EXE 한 개만 넣고 프로젝트 밖에 압축을 풀어 해시를 다시 확인했습니다. 독립된 WebView2 프로필에서 `다하고래 v0.3` 창이 응답했고 정상 종료 코드는 0이었습니다.
+### HF3 Rust 고지 제목 중복 수정
 
-[릴리스 스크립트](../ui/scripts/release.mjs)에서 빌드 경로를 재지정한 뒤 [배포 검사](../ui/scripts/check-release.mjs)를 실행했습니다. 검사 결과는 등록된 패턴과 이 파일에 한정됩니다.
+- **원인과 수정**　[고지 생성기](../ui/scripts/notices.mjs)가 `COPYRIGHT-library.html`의 `<head>` 안에 있는 `<title>`과 본문의 `<h1>`을 함께 추출했습니다. 이제 `<body>`에서만 고지를 읽습니다. [재생성한 고지 JSON](../assets/toolchain-notices.json)은 중복 제목 한 줄을 제외하고 이전 파일과 바이트 단위로 일치합니다. Rust 고지 208개 구간과 저작권·라이선스 본문을 모두 유지했습니다.
+- **회귀 검사**　[제목과 저작권 문구 검사](../ui/scripts/notices.test.mjs)는 수정 전 제목이 2회 나타나 실패했고 수정 후 1회로 통과했습니다. 직전 259개에 이 검사 1개를 추가해 **Rust 169개 PASS · UI 91개 PASS · 전체 260개 PASS**입니다. 외부 연동 11개와 [독립 환경 시험 20건](E2E_PLAN.md)은 미실행(NOT TESTED)이며 합계에서 제외했습니다.
+- **빌드 및 화면 확인**　고지 JSON 일치 검사, 포맷·Clippy·타입 검사와 Windows x64 릴리스 빌드를 통과했습니다. 루트와 릴리스 EXE는 각각 19,228,160바이트로 서로 일치합니다. 직전 빌드와 크기가 같으므로 위 표의 SHA-256으로 구분합니다. 새 EXE를 직접 실행해 앱 정보에서 제목이 한 번만 표시되고 바로 아래에 목차와 본문이 이어지는 것을 확인했습니다.
 
-| 검사 범위 | ASCII | UTF-16LE |
-| --- | ---: | ---: |
-| 사용자 프로필, 개발 환경 및 작업 폴더 경로 | 0건 | 0건 |
-| Cargo 레지스트리, Rust 도구 체인 및 컴파일러 경로 | 0건 | 0건 |
-| 디버그 파일 참조와 저장소 도메인 | 0건 | 0건 |
+### HF3 HWMonitor Free 및 이용 조건 안내
 
-COFF 심볼과 CodeView 참조가 없었으며, 내장 HTML·JavaScript·CSS·글꼴·배경을 UI 빌드와 대조했습니다. 재빌드하거나 EXE에 코드 서명을 추가하면 해시가 바뀔 수 있습니다.
+- **기준선**　보관한 원본 139개 파일과 초기 EXE 해시를 대조했습니다. 내장 16종 또는 설치 경로가 이미 제거·제한된 변경은 발견되지 않았습니다. 이전 조사 자료도 보존했습니다. 원본의 250개 검사에 Rust 3개와 UI·배포 6개가 추가됐습니다.
+- **교체 전후**　교체 전에는 `CPUID.HWMonitor` 대상으로 작성한 Rust 검사 2개가 실패했습니다. 교체 후 통과했습니다. 내장 목록은 HWiNFO 한 항목만 교체했습니다. 기본 필수 6종, PC 점검 5종, 개별 선택 5종, 일괄 대상 11종입니다. 무료판의 모의 설치·업데이트, PRO와의 구분, 반디집 상위 버전 건너뛰기, 기존 재시도·동의 경로를 확인했습니다.
+- **이용 조건**　16종의 [공식 주소](../assets/utility-terms.json)와 내장 ID를 대조했습니다. Rust는 등록된 ID에 해당하는 고정 HTTPS 주소를 사용하며 외부 URL·미등록 ID·유료판 ID를 거부합니다. 모의 IPC로 약관 열기가 동의나 설치로 이어지지 않음을 확인했습니다. 사용자 추가 앱의 설치·동의 절차는 바꾸지 않았습니다.
+- **고지**　[의존성 588개](dependency-licenses.csv)의 확인 수준을 구분했습니다. `npm --prefix ui run notices -- --check`로 앱 고지 258개와 표준 라이브러리·빌드 도구 고지 18개를 대조했습니다. 다하고래의 MIT 원문은 별도로 표시합니다. [라이선스 검토와 남은 확인 사항](../docs/THIRD_PARTY.md)을 참고하세요. 공개 원문 확인과 라이선스 관련 링크 점검은 자동 검사 수에 포함하지 않았습니다.
+- **화면**　`npm --prefix ui run samples`로 모의 카탈로그·React 화면과 두 프리셋의 작업 확인창을 580×480 및 960×640에서 렌더링했습니다. 실설치와 실제 Windows 앱 조작은 하지 않았습니다.
+- **빌드와 배포 검사**　`.\build.cmd test`와 `.\build.cmd` PASS. rustfmt·Clippy·Prettier·TypeScript·Vite를 포함합니다. 루트와 릴리스 PE x64는 바이트 단위로 일치하며 파일·제품 버전은 `0.3.1`입니다. 직전 빌드보다 65,536바이트 증가했습니다. EXE에서 HTML 제목, HWMonitor Free, 16종의 링크와 MIT 원문을 확인하고 압축을 푼 JS 3개·CSS·글꼴·배경을 UI 빌드와 각각 대조했습니다. 기존 배포 경로·심볼 문자열 검사도 통과했습니다.
+- **NOT TESTED**　외부 연동 11개와 [독립 환경 시험 20건](E2E_PLAN.md)은 미실행입니다. 실제 앱 설치·제거·업데이트, Windows 설정 변경, 재부팅, 클립보드 쓰기, 고객 PC 인도 시험은 하지 않았습니다.
 
-## 테스트 결과
+### HF3 WinGet 버전 비교 수정
 
-| 구분 | 통과 | 확인 범위 |
-| --- | ---: | --- |
-| Rust 단위·통합 | 127개 | 검수, 설정 비교와 복원, 카탈로그·설치 대기열, Windows 어댑터, GPU 매핑, Tauri 명령 |
-| UI 및 배포 스크립트 | 52개 | 사용자 흐름, 출고 카드 렌더링, 배포 파일 검사 |
-| 별도 실환경 검사 | 7개 | NVIDIA 4개, 반디소프트 2개, Microsoft 포터블 도구 1개 |
+- **수정 전 관찰**　Windows에 등록된 반디집은 8.03, 당시 로컬 WinGet 목록은 8.02였습니다. 반디집의 `show`와 `list`는 성공했고 설치·업데이트 호출은 없었습니다. 같은 입력으로 재현한 Rust 테스트 2개에서 상태는 `Unknown`, 큐 결과는 `Failed`로 나타났습니다.
+- **수정 후 모의 검사**　반디집은 `Installed`로 확인하고 설치기를 호출하지 않은 채 `Skipped`로 처리합니다. CPU-Z, GPU-Z, HWiNFO가 이어서 성공한 모의 화면은 **완료 3 · 실패 0 · 이미 설치됨 1**입니다. 재시도 대상은 없으며 업데이트 전용 큐에서도 건너뜁니다. 숫자 비교, 뒤쪽 0, 낮은 후보 버전, 실제 상위 후보, 불확실한 버전, 설치 후 검증 조건을 함께 확인했습니다.
+- **로컬 빌드**　`.\build.cmd test`와 `.\build.cmd` PASS. 이전 247개와 신규 Rust 2개·UI 1개가 통과했습니다. 루트와 릴리스 EXE 바이트, 파일·제품 버전 `0.3.1`, 내장 HTML 제목과 자산 5개를 대조했습니다. 실설치·업데이트는 수행하지 않았으며 외부 연동 11개와 독립 환경 시험 20건은 NOT TESTED입니다.
 
-기본 실행에서 제외한 Rust 외부 연동 검사 11개 중 위의 7개를 별도로 실행했습니다. 7개는 127개와 중복되지 않습니다. rustfmt, Clippy(전체 대상 경고 금지), Prettier, TypeScript·Vite 및 Tauri v2 릴리스 빌드도 통과했습니다.
+### HF3 버전 표시 검증
 
-### GPU와 포터블 도구
+- [표시용 버전](../assets/display-version.txt)을 창 제목, HTML, 앱 로고 옆 배지, 정보 화면, 출고 카드에 공통 적용했습니다. `.\build.cmd test`에서 기존 246개와 창 생성 전 Tauri 제목·패키지 버전 검사 1개가 통과했습니다.
+- `npm --prefix ui run samples`로 모의 PC의 [화면](../docs/screenshots/)과 [PNG](shipping-card-sample.png)·[텍스트](shipping-card-sample.txt)·[JSON](shipping-card-sample.json)을 갱신했습니다. 화면 폭 580·960·1200px에서 버전 배지가 잘리지 않았고 라이트·다크 테마의 PNG가 일치했습니다.
+- `npm --prefix ui run release`와 배포 검사를 통과했습니다. 루트와 릴리스 EXE의 전체 바이트가 일치하고 FileVersion·ProductVersion은 모두 `0.3.1`입니다. 내장 HTML 제목은 `다하고래 v0.3.1 HF3`이며 내장 자산 5개가 `ui/dist/assets`와 일치합니다. 기존 실행 창을 유지한 채 파일을 교체해 새 EXE의 실제 창은 확인하지 않았습니다. 외부 연동 11개와 독립 환경 시험 20건은 NOT TESTED입니다.
 
-- NVIDIA는 실기기 조회와 모의 GPU 조건을 이용해 실제 공식 서비스 응답을 대조했습니다. GTX 10 보안 업데이트, GTX 16과 RTX 20·30·40·50의 Game Ready·Studio 분기를 확인했습니다. [제품 ID 매핑](../crates/core/src/drivers/nvidia.rs)에는 데스크톱 48종과 노트북 32종이 있습니다. 모든 GPU를 물리적으로 장착해 검사하지는 않았습니다.
-- [AMD 검사](../crates/core/tests/drivers.rs)는 모의 모델명으로 한국어 모델별·시리즈별 URL과 모바일·APU의 통합 지원 분기를 확인했습니다. AMD 페이지 실조회는 위 실환경 7개에 포함되지 않습니다.
-- Microsoft Sysinternals의 Process Explorer와 Autoruns를 임시 폴더에 받아 배포자 서명과 버전을 확인했습니다. 두 프로그램은 실행하지 않았습니다.
+### 표시 변경 전 Hotfix 3 패치와 전후 비교
 
-## 반디뷰와 반디집
+`Dahagorae-HF2-review.patch` 원본은 8,481바이트이며 SHA-256은 `E8186C08B67D14027EFA876EB30F629E476D986D119C79D69350640262EC8EE0`입니다. `git -c core.autocrlf=false apply --check --whitespace=error` 통과 후 테스트 두 파일, 구현 두 파일 순서로 적용했습니다. 역방향 적용 가능 여부만 검사하고, 시작 시점 사본과 패치에서 재구성한 네 파일을 최종 파일과 바이트 단위로 대조했습니다. 모두 일치하며 LF를 유지했습니다.
 
-WinGet v1.30.320의 `show --id <패키지 ID> --exact --source winget --architecture x64`에서 공식 주소와 SHA-256을 확인했습니다. 설치 스위치는 WinGet 매니페스트와 [반디뷰 설명서](https://kr.bandisoft.com/bandiview/help/setup_parameter/), [반디집 설명서](https://kr.bandisoft.com/bandizip/help/setup_parameter/)로 대조했습니다. 두 제품 모두 `/S`를 사용합니다.
-
-| x64 제품 | WinGet 임시 다운로드 | 공식 파일을 별도로 받아 확인한 결과 |
+| 모의 입력 또는 동작 | Hotfix 2에 테스트만 추가 | Hotfix 3 |
 | --- | --- | --- |
-| [반디뷰 8.06](https://github.com/microsoft/winget-pkgs/blob/master/manifests/b/Bandisoft/BandiView/8.06/Bandisoft.BandiView.installer.yaml) | `0x8A150011` · `Installer hash does not match.` · 전환 대상 | `https://bandisoft.app/bandiview/BANDIVIEW-SETUP-X64.EXE` · 19,129,968바이트 · 서명 유효 |
-| [반디집 8.02](https://github.com/microsoft/winget-pkgs/blob/master/manifests/b/Bandisoft/Bandizip/8.02/Bandisoft.Bandizip.installer.yaml) | `0` · 해시 일치 · WinGet 경로 유지 | `https://bandisoft.app/bandizip/BANDIZIP-SETUP-STD-X64.EXE` · 12,582,352바이트 · 서명 유효 |
+| GTX 1060 6GB·3GB 두 장, DXGI·WMI 양쪽 용량 표기 일부 누락 | FAIL · 정상 118조합, 거짓 `GpuMemoryLabelMismatch` 10조합 | PASS · 128조합 모두 정상, 거짓 경고 0건. GPU 두 장과 각 전용 메모리 유지 |
+| 한 장의 DXGI 6GB와 WMI 3GB 명시 충돌 | PASS · 경고 1건 | PASS · 경고 1건과 카드의 양쪽 용량 표기 유지 |
+| 6개 업데이트 선택 → `Steam` 검색 → 비활성 `기본 필수 +0개` | FAIL · 검색어가 빈 문자열로 초기화 | PASS · `Steam`과 선택 유지. 확인창과 모의 IPC 모두 같은 6개 ID, `updates` |
+| 반디집 업데이트 선택 → 기본 필수 추가 → Steam 해제 | PASS · 반디집만 `updates`로 요청하고 실패 후 재시도 버튼 표시 | PASS · 첫 요청과 재시도 모두 `Bandisoft.Bandizip` 단독 `updates`. 재시도에 기존 작업 번호 1 전달. 나머지 4개는 대기, Steam은 해제 유지 |
 
-실제 WinGet 다운로드에서 반디뷰는 해시가 일치하지 않아 전환 대상이 됐고 반디집은 검증을 통과했습니다. [공식 파일과 WinGet 해시 비교](HISTORY.md#반디뷰와-반디집)는 검사 시점의 값입니다. 두 제품 모두 고정 URL에서 배포하므로 이후 파일이 바뀔 수 있습니다.
+GPU는 각 출처의 용량 표기 4가지와 순서 2가지, WMI 접두사 유무를 조합했습니다. `4 × 2 × 4 × 2 × 2 = 128`조합을 Rust 테스트 **1개**로 셌습니다. 두 출처 모두 용량이 없는 이름끼리 먼저 묶지 않도록, 양쪽 용량이 일치하는 짝과 한쪽에만 용량이 있는 짝을 우선합니다.
 
-- **실제 다운로드와 검증** · [앱의 다운로드·서명 검증 경로](../crates/win-adapter/src/winget/bandisoft.rs)로 고정 HTTPS 주소 두 곳에서 리디렉션 없이 새 파일을 받았습니다. Windows 다운로드 정책 적용 후 파일을 다시 해시하고 [WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust) 결과 0과 서명 인증서의 CN·O가 모두 `Bandisoft International Inc.`인지 확인했습니다. 별도로 실행한 `Get-AuthenticodeSignature`도 두 파일 모두 `Valid`였습니다.
-- **실행 직전까지 확인** · 두 제품의 파일 설명·버전을 대조하고, 실제 Windows 실행 구조체의 동작 `open`, 임시 파일 경로, 인수 `/S`, 실행 기준 폴더를 검사했습니다. 서명이 유효해도 다른 제품의 파일을 넣은 경우와 불완전한 파일은 차단했습니다. 검증 중 쓰기 접근이 거부됐으며 종료 후 임시 파일과 폴더가 삭제됐습니다.
-- **모의 테스트** · 내장 두 제품의 설치·업데이트 해시 오류만 전환하며 다른 앱, 사용자 목록, 네트워크 오류 및 권한 거부를 제외합니다. 잘못된 서명자, Windows 신뢰 검사 실패, 구버전, 취소, 등록 정보 변경, 종료 코드 0·3010·1603·1641 및 UAC 거부를 검사했습니다. 종료 후 목표 버전이 확인돼야 완료로 표시합니다. 작업 내역의 전환 사유와 오류 원문, 다운로드·검증 실패 시 공식 페이지 안내, 다음 앱 진행도 확인했습니다.
-- **미실행** · 설치 프로그램을 실행하지 않았습니다. 실제 UAC 승인과 설치·업데이트 후 동작은 검증하지 않았습니다. Windows 설정이나 클립보드는 변경하지 않았습니다.
+실제 설치 없이 모의 IPC에서 ID·모드·재시도 번호까지 별도로 확인했습니다. 보조 검사 재실행 중 캐시로 인해 검사 모듈을 새로 읽었는지 확인하는 단계가 한 번 실패했습니다. 임시 캐시를 분리하고 캐시를 끈 재검사에서 두 동작이 통과했습니다. 이 보조 검사는 정식 UI 83개에 합산하지 않았습니다.
 
-## 재현 방법
+### 표시 변경 전 Hotfix 3 검사와 로컬 산출물
 
-Windows x64에서 Rust와 Cargo 1.100.1, MSVC 14.51, Node.js 26.15.0과 npm 11.21.3으로 검사했습니다. [빌드 가이드](../docs/USAGE.md#빌드와-테스트)의 준비를 마친 뒤 저장소 루트에서 실행합니다.
+- `.\build.cmd preflight` 및 `.\build.cmd test` PASS. rustfmt, `cargo test --workspace --all-targets --locked`, Clippy 경고 오류 처리, Prettier, Vitest, `tsc --noEmit`, Vite 빌드를 확인했습니다. `cargo test --workspace --locked` 재실행도 163개 통과, 11개 제외, 문서 테스트 0개였습니다.
+- `.\build.cmd` PASS. 루트 `Dahagorae.exe`와 `target/release/Dahagorae.exe`의 전체 바이트, FileVersion·ProductVersion `0.3.1`이 일치했습니다. Hotfix 2보다 512바이트 증가했습니다. 원본은 `.build/v031-hf3-qa/hotfix-2/Dahagorae.exe`에 보관하고 위 Hotfix 2 해시와 대조했습니다.
+- [배포 검사](../ui/scripts/check-release.mjs) PASS. Windows x64 GUI, 미서명. COFF 심볼·CodeView와 검사 대상 16종 문자열(ASCII·UTF-16LE) 검출 0건. EXE 안의 JavaScript 2개, CSS, 글꼴, PNG를 압축 해제해 `ui/dist`의 5개 파일과 바이트 단위로 대조했습니다. 시작 HTML의 구조·속성·제목과 최신 진입 파일 `index-Blby-SKt.js` 참조도 일치했습니다.
+- 패치 범위는 `crates/core/src/hardware.rs`, `crates/core/tests/assessment.rs`, `ui/src/UtilityCenter.tsx`, `ui/tests/workflows.test.tsx`입니다. 이외에는 이 기록과 [변경 내역](../docs/releases/v0.3.1.md), [시험 계획](E2E_PLAN.md)의 10·18번 세부 절차를 갱신했습니다.
+- 외부 연동 11개 NOT TESTED. 독립 환경 20건은 기존 BLOCKED 11건·NOT TESTED 9건을 유지합니다. 배포 EXE 실행, 실물 GPU, 실제 설치·업데이트와 재시도 시험은 수행하지 않았습니다.
+
+---
+
+## Hotfix 2 · 2026년 12월 21일
+
+**로컬 회귀 검사와 Windows x64 빌드 PASS · 미게시.** `main`의 HEAD는 공개 v0.3.0인 `c52c6d28`입니다. 이번 기준은 그 위에 Hotfix 1까지 적용한 작업 트리입니다. 시작 당시 수정 51개와 미추적 16개가 있었습니다. 추적·미추적 파일 138개의 시작 시점 해시를 보존하고 루트 EXE도 별도 복사해 SHA-256을 대조했습니다.
+
+### 수정 전 재현과 수정 후 회귀
+
+Hotfix 1 소스에 회귀 테스트를 먼저 추가했습니다. GPU 순서 검사 1개와 모의 IPC 검사 2개에서 수정 전 FAIL을 확인했습니다. 최종 UI 테스트에도 보존한 Hotfix 1 모듈 두 개를 메모리에서 다시 연결해 두 요청 모두 잘못된 ID 또는 모드에서 실패하는지 확인했습니다. 아래 GPU 입력과 설치 상태는 모의 데이터입니다.
+
+| 조건 | 수정 전 FAIL | 수정 후 PASS |
+| --- | --- | --- |
+| GTX 1060 6GB·3GB 두 장, DXGI 2순서 × WMI 6순서 | DXGI가 6→3이면 WMI 무표기→6, 3→6이면 무표기→3에서 두 번째 GPU에 `GpuMemoryLabelMismatch` 발생. 12개 중 2개 실패 | 이름이 같은 행과 명시 용량까지 같은 별칭부터 일대일로 배정. 12개 모두 GPU 2개, 부품 경고 0건, 검수·카드 정상 판정. 단일 모델 자동 조회는 보류 |
+| 표시된 업데이트 6개 선택 후 비활성 기본 필수 +0개 클릭 | ID가 같아도 6개 전부 `ensure`로 요청 | 선택 출처 유지. 버튼·확인창 모두 업데이트 전용, 같은 6개 ID를 `updates`로 한 번만 요청 |
+| 카카오톡 수동 선택 후 반디집 일괄 업데이트 실패, 두 앱 모두 유지 | `Bandisoft.Bandizip` 단독 `updates` 이후 `Kakao.KakaoTalk`과 `Bandisoft.Bandizip`을 함께 `ensure`로 요청 | 두 작업을 별도 확인. 카카오톡만 `ensure`, 반디집만 `updates`. 어느 쪽부터 시작해도 다른 작업은 별도 동의 전까지 실행되지 않음 |
+
+- **GPU 경계 조건**　DXGI 6GB 한 장과 WMI 3GB 한 행이 실제로 충돌하는 입력은 경고 1건과 양쪽 표기를 유지합니다. 동일 모델 두 장, AMD, 미확인 장치 보존과 자동 조회의 단일 모델 조건도 회귀 검사에 포함했습니다.
+- **실행 직전 재조회**　모의 IPC의 ID·모드·재시도 번호를 검사했습니다. 별도로 Rust `Queue::run`에 모의 포트를 연결해 업데이트 실패 후 재시도와 수동 설치를 실행했습니다. 두 앱 모두 `Missing`일 때 반디집은 `Skip`으로 설치 호출 0회, 카카오톡은 `Run(Install)`로 모의 설치 호출 1회였습니다. 기존 Rust 설치 판정과 IPC 형식은 유지했습니다.
+- **재시도와 동의**　반디집부터 재시도하거나 카카오톡을 해제하면 이전 작업 번호로 연결됩니다. 카카오톡부터 별도 작업을 실행하면 반디집은 새 업데이트 전용 작업으로 남고 이전 오류를 작업 내역에서 볼 수 있습니다. 재부팅 안내, 취소 후 재동의, 중복 클릭, 프리셋 일부 중복과 해제, 직접 체크 해제 후 재선택을 검사했습니다.
+
+### 실행 명령과 산출물
+
+다음 두 명령으로 문제를 재현했습니다. 수정 전에는 세 테스트 모두 FAIL, 수정 후에는 모두 PASS입니다. Rust의 미설치 분기 단독 검사 `cargo test --locked -p dahagorae-core --test utility missing_at_execution`은 수정 전에도 PASS였습니다. 잘못된 요청은 UI에서 만들어졌습니다.
+
+```powershell
+cargo test --locked -p dahagorae-core --test assessment mixed_gtx_1060 -- --nocapture
+npm.cmd --prefix ui test -- tests/workflows.test.tsx -t "inactive zero-add|pending manual install"
+```
+
+| 실행 | 결과 |
+| --- | --- |
+| `.\build.cmd preflight` | PASS · Rust·Cargo 1.100.1, MSVC x64 14.51.36231, Node.js 26.15.0, npm 11.21.3 |
+| `.\build.cmd test` | PASS · `cargo fmt --all --check`, `cargo test --workspace --all-targets --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, Prettier, Vitest, `tsc --noEmit`, Vite |
+| `cargo test --workspace --locked` | PASS · 같은 162개 재확인, 문서 테스트 0개, 외부 연동 11개 제외 |
+| `.\build.cmd` | PASS · 프로젝트 Tauri CLI, Cargo 잠금 파일, 번들 없는 Windows x64 GUI EXE |
+| EXE 전체 바이트·파일 속성·SHA-256·[배포 검사](../ui/scripts/check-release.mjs) | PASS · 두 파일의 FileVersion·ProductVersion 모두 `0.3.1`. COFF 심볼·CodeView와 검사 대상 16종 문자열(ASCII·UTF-16LE) 검출 0건. 재검사 시 추가 치환 0건 |
+| [독립 환경 시험](E2E_PLAN.md) | 20건 중 BLOCKED 11건, NOT TESTED 9건. 기존 10·18번의 하위 절차를 보강했고 실행 상태는 유지 |
+
+`Dahagorae.exe`와 `target/release/Dahagorae.exe`는 전체 바이트가 같습니다. Hotfix 1보다 512바이트 작습니다. EXE에서 압축된 JS 2개를 꺼내 `ui/dist`와 대조하고 시작 HTML이 새 진입 파일을 참조하는지 확인했습니다. 새 EXE 실행, 실물 혼합 GPU, 외부 연동, 실제 설치·업데이트·설정 변경·재부팅·클립보드 쓰기·외부 전송은 수행하지 않았습니다.
+
+Hotfix 2에서 제품 코드는 `crates/core/src/hardware.rs`, `ui/src/appSelection.ts`, `ui/src/UtilityCenter.tsx` 세 곳만 바뀌었습니다. 회귀 사례는 `crates/core/tests/assessment.rs`, `crates/core/tests/utility.rs`, `ui/tests/workflows.test.tsx`에 포함했습니다. 새 의존성은 없습니다.
+
+---
+
+## 초기 v0.3.1 검증 기록
+
+아래 A~H는 초기 v0.3.1 기록입니다. 당시 외부 연동, 단독 실행, EXE 해시와 독립 환경 시험 집계는 해당 빌드에만 적용됩니다.
+
+## A. 작업 기준과 결론
+
+**구현·로컬 검증 완료, 클린 Windows 실사용 시험 대기, 미게시.** 2026년 12월 21일에 Windows 11 Pro x64 빌드 26300 개발 PC에서 확인했습니다. 실제 설치·업데이트·관리자 승인·설정 쓰기·재부팅·클립보드 쓰기와 메시지 전송은 수행하지 않았습니다.
+
+- 시작 시 `main`, 로컬 `origin/main`, `v0.3.0^{}` 모두 `c52c6d28cd14dc4e1e99ea158f54c8668260e3a6`이었습니다. 태그와 차이 및 미커밋 변경은 0건이었습니다. 적용되는 `AGENTS.md`가 없어 [빌드 스크립트](../build.cmd), 기존 가이드와 검증 이력을 기준으로 했습니다.
+- 기존 루트 EXE를 별도 보존하고 공개 v0.3.0 해시와 일치를 확인했습니다. 기존 사용자 백업·설정, 원격 저장소·태그·공개 Release를 변경하지 않았습니다. 수정분은 로컬 작업 트리에 있습니다.
+- Rust·Cargo 1.100.1, MSVC x64 14.51.36231, Node.js 26.15.0, npm 11.21.3을 사용했습니다. 전역 `cargo tauri`가 설치되지 않은 환경에서 기존 릴리스 스크립트가 지정한 프로젝트의 Tauri v2 CLI를 사용했습니다.
+
+## B. 문제별 해결 결과
+
+| 문제 | 기존 원인 | 변경 | 검증 방법 | 결과 |
+| --- | --- | --- | --- | --- |
+| 기본 설정이 정상일 때 누락되는 경고 | 부품의 `note` 문자열은 검수 7개 집계와 카드에서 빠짐 | Rust에서 부품·대상·코드·등급·공유 문구·확인 방법을 관리하고 동일 대상·코드의 중복을 제거 | 모의 부품 조합, 카드와 보고서 구조 대조, UI·Canvas 검사 | PASS |
+| 불완전한 메모리 조회와 잘못된 채널 해석 | 수량·일부 값만 비교하고 채널로 표기 | 완전한 합계만 설치량과 대조, 홀수 모듈 확인 권장, 부족한 값과 확인된 차이를 구분 | 1·2·3·4개, 용량·속도 차이, 일부 조회, 합산 범위 초과, 반올림 경계 | PASS |
+| GPU와 다른 부품의 누락 | 모델·VRAM과 조회 실패가 요약에 반영되지 않음 | 기본 어댑터, GPU 미확인·공유 메모리, CPU·보드·BIOS·디스크 누락을 분리하고 확인된 대체 출처 사용 | 장치 표기 차이, 동일 GPU 2개, 내장+외장, 일부 미확인, 출처 오류 모의 입력 | PASS |
+| 카드에 검사 범위와 근거 부족 | 요약 숫자만 전달, 감지 일시·버전 부재 | 화면·카드·텍스트가 같은 `Assessment`를 사용. 장치별 원문은 제외하고 주사율·오류 유형 등 공유 가능한 근거 표시 | [실제 렌더링 예시](shipping-card-sample.png)와 [텍스트](shipping-card-sample.txt), Windows DIB·UTF-16 메모리 변환 | PASS |
+| 다시 감지하면 메모가 사라짐 | 감지 세대가 바뀌며 미리보기와 초안이 함께 초기화 | 세션에서 초안을 따로 유지. 비우기는 감지 성공 때만 반영. 이전 세대·감지나 복사 중 중복 작업 차단 | 유지·비우기·취소·실패·역순 응답·복사 경합 모의 IPC | PASS |
+| 재시도로 이전 성공·오류·재부팅 안내 소실 | 새 대기열이 기존 결과 전체를 교체 | 작업·시도별 로그와 앱별 최신 상태 분리. 최초 대상을 기준으로 최종 집계 | 6개 중 5개 성공, 1개 실패 후 재시도, 반복 재시도와 새 작업·과거 기록 확인 | PASS |
+| 시간 초과를 사용자 취소처럼 표시 | 실행 제한과 후속 중단을 구분하지 않음 | 사용자 취소, 승인 거부, 시간 초과, 완료 미확인, 중단을 구분. 외부 설치 종료·버전 재조회 전 중복 차단 | 공통 대기 함수의 시험 제한을 0초로 설정하고 지연 종료를 모의. 실시간 30분 대기는 미실행 | PASS |
+| 화면 상태에 따라 달라지는 일괄 작업 | 접힘과 검색으로 좁힌 목록을 실행 정책과 혼용 | 전체 카탈로그에서 기본·점검 11종만 일괄 업데이트. 화면 선택과 수동 동의는 별도 처리 | 필터·접힘·검색·사용자 앱·이음오피스·실제 확인창 대상 모의 검사 | PASS |
+| README와 프로그램 출력 차이 | 문서에 별도 예시와 단위를 수기 작성 | Rust 카드·내장 카탈로그·React·Canvas를 실행해 예시 생성. WMI 설정 속도는 MHz, 저장 방식은 SSD/HDD/미확인 | [샘플 재생성](../docs/screenshots/README.md), JSON과 텍스트 일치 테스트 | PASS |
+
+**종합 판정**　경고 → 미확인 → 확인 권장 → 안내 → 정상 순으로 가장 높은 상태를 선택합니다. 경고·미확인·확인 권장 중 하나라도 있으면 **출고 전 확인 필요**입니다. 안내만 있으면 **안내 사항 있음**, 모두 정상일 때만 **점검 범위 내 특이사항 없음**입니다. 기본 설정 개수와 부품 문제 건수를 더하지 않습니다. 온도·부하·안정성 시험은 범위에 없습니다.
+
+## C. 외부 리뷰 재현
+
+동일한 모의 입력으로 수정 전과 수정 후의 Rust 검수 모듈과 텍스트 카드 생성기를 직접 실행했습니다. 실기기 구성을 바꾸지 않았습니다. [입력](../crates/core/tests/common/mod.rs) · [회귀 검사](../crates/core/tests/assessment.rs)
+
+| 조건 | v0.3.0에서 재현한 결과 | v0.3.1 기본 설정 | v0.3.1 부품과 종합 결과 | 판정 |
+| --- | --- | --- | --- | --- |
+| 16 GiB × 2, 설치량 32 GiB | 정상 7 | 정상 7 | 부품 특이사항 없음, 점검 범위 내 특이사항 없음 | PASS |
+| 설치 64 GiB, 모듈 합계 32 GiB | 정상 7, 내부 부품 경고만 존재 | 정상 7 | 두 용량 표시, 경고 1건, 출고 전 확인 필요 | PASS |
+| GPU 모델과 VRAM 미확인 | 정상 7, 내부 안내만 존재 | 정상 7 | 모델 미확인 1건, VRAM 값도 미확인, 출고 전 확인 필요 | PASS |
+| 16 GiB × 3, 동일 속도 | 정상 7 | 정상 6, 확인 권장 1 | 구성·채널 모드 확인 권장, 출고 전 확인 필요 | PASS |
+| 144 Hz 지원, 현재 60 Hz | 정상 6, 확인 권장 1 | 정상 6, 확인 권장 1 | 현재·최대 값 표시, 출고 전 확인 필요 | PASS |
+
+## D. 검사 결과
+
+먼저 원본 태그에서 `.\build.cmd test`를 실행해 Rust 127개와 UI·배포 52개 통과를 확인했습니다. [기존 기록](v0.3.0.md)의 실환경 검사 7개는 이번 결과에 합산하지 않았습니다.
+
+| 구분 | 전체 | 통과 | 실패 | 미실행 | 상태와 범위 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Rust 기본 자동 검사 | 153 | 153 | 0 | 0 | PASS · Tauri 8, Core 91, Windows 어댑터 54 |
+| TypeScript·React·배포 Vitest | 72 | 72 | 0 | 0 | PASS · 워크플로 66, 카드·배포 6 |
+| 별도 외부 연동 | 11 | 11 | 0 | 0 | PASS · 기본 실행에서 제외되는 11개를 따로 실행 |
+| **위 세 묶음** | **236** | **236** | **0** | **0** | **PASS** · 반복 실행은 한 번만 집계 |
+| rustfmt·Clippy·Prettier·TypeScript·Vite·Tauri | 6 | 6 | 0 | 0 | PASS · 빌드와 코드 품질 관문 |
+| 읽기 전용 사양·앱 조회 | 2 | 2 | 0 | 0 | PASS · 아래에 미확인 상태 별도 기록 |
+| 예제 렌더링 | 1 | 1 | 0 | 0 | PASS · 모의 데이터, Chromium 환경 |
+| 프로젝트 외부 단독 실행 | 2 | 2 | 0 | 0 | PASS · 개발 PC에서 첫 실행과 재실행 |
+| 독립 환경 필수 조건 부족 | 9 | 0 | 0 | 9 | BLOCKED · 승인된 설치·설정·메신저 시험 환경 필요 |
+| 독립 환경 미실행 | 7 | 0 | 0 | 7 | NOT TESTED · 클린 OS 기준, 위 개발 PC 확인과 구분 |
+
+### 실행 명령
 
 ```powershell
 .\build.cmd preflight
 .\build.cmd test
-npm.cmd --prefix ui run release
+cargo test --workspace --locked
+cargo test --locked -p dahagorae-core --test assessment external_review -- --nocapture
+cargo test --locked -p win-adapter --lib -- --ignored --test-threads=1
+cargo run --quiet --locked -p win-adapter --example inspect
+cargo run --quiet --locked -p win-adapter --example catalog
+npm --prefix ui run samples
+.\build.cmd
 ```
 
-아래는 네트워크 연결과 WinGet이 필요한 실환경 검사입니다. GPU 조회 일부는 지원되는 NVIDIA GPU와 Windows 환경이 필요합니다. 프로그램을 설치하거나 드라이버를 내려받지 않습니다.
+- `.\build.cmd test`에는 `cargo fmt --all --check`, `cargo test --workspace --all-targets --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, Prettier, Vitest, `tsc --noEmit`과 Vite 빌드가 포함됩니다. 별도 `cargo test --workspace --locked`도 같은 153개가 통과했습니다. 문서 테스트는 정의된 사례 0개입니다.
+- 외부 연동 11개는 NVIDIA 조회 4개, 등록·버전 읽기 3개, 이음오피스 해시, Microsoft 포터블 서명·임시 준비, 반디소프트 WinGet 다운로드, 공식 서명 검증 드라이런 각 1개입니다. 실제 GPU 입력과 모의 GPU 입력을 구분합니다. 이 결과가 80종 전부를 물리 장치로 시험했다는 뜻은 아닙니다.
+- 개발 PC에서 CPU·GPU·RAM·디스크·보드 정보를 조회했습니다. 정상 4개, 확인 권장 2개(메모리 클럭·모듈 구성), 안내 1개(Secure Boot), 부품 문제 0건으로 **출고 전 확인 필요**였습니다. 원본을 갱신하지 않은 카탈로그 조회는 16개 중 최신 7, 설치됨 1, 미설치 7, 확인 필요 1이었습니다. 카카오톡의 등록과 WinGet 패키지 연결을 확정하지 못해 설치 성공으로 세지 않았습니다.
+- 모의 입력으로 실제 React 화면 3종과 좁은 화면 4종 × 2크기(580×480, 960×640)를 생성했습니다. 가로 넘침과 미리보기 이미지 로드를 검사했습니다. 텍스트 폭을 크게 잡은 Canvas 모의 테스트로 겹침·영역 초과·내용 누락을 검사하고, 실제 브라우저에서 일반·긴 이미지 모두 라이트/다크 내보내기 바이트가 일치했습니다. 긴 입력은 GPU 2개, 디스크 3개, 메모리 8개, 경고·미확인 총 7건, 한글·영문과 줄바꿈을 포함한 160자 메모입니다. 초과 입력에서는 텍스트 복사 대안을 유지합니다.
+- 설치·검수 모의 검사와 독립 환경 실물 시험은 별개입니다. 운영체제나 외부 앱이 실제 클립보드 형식을 수용하는지는 검증하지 않았습니다.
 
-```powershell
-cargo test --locked -p win-adapter --lib -- --ignored --nocapture --test-threads=1 live_bandisoft_download_only live_bandisoft_signed_dry_run
-cargo test --locked -p win-adapter --lib -- --ignored --nocapture --test-threads=1 live_portable_staging live_nvidia_
-```
+### 검토 과정에서 실패하고 다시 확인한 항목
+
+- v0.3.0에서 메모 초기화를 기대하던 테스트를 사용자 선택과 감지 성공 여부가 결정하는 검사로 바꿨습니다. 기존 메모 필터·버전 조회·서명·권한 검사는 계속 실행합니다. 모듈 수가 홀수일 때, 일부 정보가 없을 때와 개별 앱 선택도 변경된 요구사항을 검사합니다.
+- 처음 추가한 문서 JSON과 TypeScript 타입의 범위·빈 필드 표현 차이, 과거 작업과 현재 작업의 보류 목록 타입 차이는 타입 검사에서 찾아 수정했습니다. PNG 미리보기 준비 전에 종료되던 화면 검사도 실제 로드를 기다리도록 고쳤습니다.
+- 2차 검토로 GPU 별칭이 다른 무명 행까지 숨기는 경우, 반대 방향 중복, 한국어 조사가 붙은 식별자, 3개 모듈 표기, 조회 종료 뒤 도착한 이벤트, 재부팅과 시간 초과가 겹칠 때의 안내 순서를 재현했습니다. 회귀 검사로 수정 전 실패와 수정 후 통과를 확인했습니다.
+- 미확정 설치가 있는 경우에는 모든 설치 창을 확인한 뒤 재부팅해야 하므로 기존 재부팅 문구 검사를 새 안내와 자동 재부팅 금지까지 대조하도록 갱신했습니다. 지연 종료 코드는 설치 시도별로 한 번만 보존합니다. 0초 모의 제한 후 3010과 WinGet 재부팅 코드가 도착하는 경우에도 조회·새 작업에서 안내를 유지하며, 코드만으로 완료 처리하지 않습니다.
+
+## E. 변경 파일
+
+### 수정 50개
+
+- **버전과 잠금 파일**　[Cargo.lock](../Cargo.lock) · [Cargo.toml](../Cargo.toml) · [src-tauri/tauri.conf.json](../src-tauri/tauri.conf.json) · [ui/index.html](../ui/index.html) · [ui/package-lock.json](../ui/package-lock.json) · [ui/package.json](../ui/package.json)
+- **사양과 판정**　[crates/core/src/drivers.rs](../crates/core/src/drivers.rs) · [crates/core/src/hardware.rs](../crates/core/src/hardware.rs) · [crates/core/src/lib.rs](../crates/core/src/lib.rs) · [crates/core/src/privacy.rs](../crates/core/src/privacy.rs) · [crates/core/src/quality.rs](../crates/core/src/quality.rs) · [crates/core/src/shipping.rs](../crates/core/src/shipping.rs)
+- **설치와 Windows 연동**　[crates/core/src/utility.rs](../crates/core/src/utility.rs) · [crates/core/tests/utility.rs](../crates/core/tests/utility.rs) · [crates/win-adapter/src/admin.rs](../crates/win-adapter/src/admin.rs) · [crates/win-adapter/src/clipboard.rs](../crates/win-adapter/src/clipboard.rs) · [crates/win-adapter/src/installer.rs](../crates/win-adapter/src/installer.rs) · [crates/win-adapter/src/office.rs](../crates/win-adapter/src/office.rs) · [crates/win-adapter/src/utilities.rs](../crates/win-adapter/src/utilities.rs) · [crates/win-adapter/src/winget.rs](../crates/win-adapter/src/winget.rs) · [crates/win-adapter/src/winget/bandisoft.rs](../crates/win-adapter/src/winget/bandisoft.rs) · [crates/win-adapter/src/winget/bandisoft/tests.rs](../crates/win-adapter/src/winget/bandisoft/tests.rs) · [crates/win-adapter/src/winget/diagnostics.rs](../crates/win-adapter/src/winget/diagnostics.rs) · [src-tauri/src/commands.rs](../src-tauri/src/commands.rs)
+- **앱 화면과 상태**　[ui/src/About.tsx](../ui/src/About.tsx) · [ui/src/App.tsx](../ui/src/App.tsx) · [ui/src/Inspection.tsx](../ui/src/Inspection.tsx) · [ui/src/Shipping.tsx](../ui/src/Shipping.tsx) · [ui/src/UtilityCenter.tsx](../ui/src/UtilityCenter.tsx) · [ui/src/UtilityQueue.tsx](../ui/src/UtilityQueue.tsx) · [ui/src/appSelection.ts](../ui/src/appSelection.ts) · [ui/src/bridge.ts](../ui/src/bridge.ts) · [ui/src/cardImage.ts](../ui/src/cardImage.ts) · [ui/src/controller.ts](../ui/src/controller.ts) · [ui/src/model.ts](../ui/src/model.ts) · [ui/src/styles.css](../ui/src/styles.css) · [ui/src/utility.css](../ui/src/utility.css) · [ui/src/work.css](../ui/src/work.css)
+- **회귀 검사와 예제**　[crates/core/tests/inspection.rs](../crates/core/tests/inspection.rs) · [ui/tests/cardImage.test.ts](../ui/tests/cardImage.test.ts) · [ui/tests/workflows.test.tsx](../ui/tests/workflows.test.tsx)
+- **가이드와 검증 기록**　[README.md](../README.md) · [docs/THIRD_PARTY.md](../docs/THIRD_PARTY.md) · [docs/USAGE.md](../docs/USAGE.md) · [docs/screenshots/README.md](../docs/screenshots/README.md) · [verification/HISTORY.md](../verification/HISTORY.md) · [verification/RESULTS.md](../verification/RESULTS.md)
+- **화면과 카드 예제**　[docs/screenshots/utility-center.png](../docs/screenshots/utility-center.png) · [verification/shipping-card-sample.png](../verification/shipping-card-sample.png) · [verification/shipping-card-sample.txt](../verification/shipping-card-sample.txt)
+
+### 신규 16개
+
+- **사양과 판정**　[crates/core/src/assessment.rs](../crates/core/src/assessment.rs)
+- **앱 화면과 상태**　[ui/src/queueSession.ts](../ui/src/queueSession.ts)
+- **회귀 검사와 예제**　[crates/core/examples/shipping_sample.rs](../crates/core/examples/shipping_sample.rs) · [crates/core/tests/assessment.rs](../crates/core/tests/assessment.rs) · [crates/core/tests/common/mod.rs](../crates/core/tests/common/mod.rs) · [ui/scripts/samples.mjs](../ui/scripts/samples.mjs) · [ui/tests/cardFixture.ts](../ui/tests/cardFixture.ts) · [ui/tests/sampleView.tsx](../ui/tests/sampleView.tsx) · [ui/tests/stressCard.ts](../ui/tests/stressCard.ts)
+- **가이드와 검증 기록**　[docs/ROADMAP.md](../docs/ROADMAP.md) · [docs/releases/v0.3.1.md](../docs/releases/v0.3.1.md) · [verification/E2E_PLAN.md](../verification/E2E_PLAN.md) · [verification/v0.3.0.md](../verification/v0.3.0.md)
+- **화면과 카드 예제**　[docs/screenshots/inspection.png](../docs/screenshots/inspection.png) · [docs/screenshots/work-history.png](../docs/screenshots/work-history.png) · [verification/shipping-card-sample.json](../verification/shipping-card-sample.json)
+
+Cargo와 npm의 외부 의존성은 추가·삭제·갱신하지 않았습니다. 잠금 파일은 자체 패키지 버전만 변경했습니다. Windows 복원 지점의 앱 버전은 Cargo 패키지에서, 화면 버전은 UI 패키지에서 읽습니다. 이전 검증 보고서는 원본 그대로 [v0.3.0 기록](v0.3.0.md)으로 분리했습니다. 공개 릴리스 노트와 기존 공개 체크섬은 그대로입니다.
+
+## F. Windows 배포 파일
+
+| 항목 | v0.3.1에서 확인한 값 |
+| --- | --- |
+| 빌드 | `.\build.cmd` → 프로젝트 Tauri CLI `build --no-bundle`, Cargo 잠금 파일 적용, PASS |
+| 파일 | `Dahagorae.exe` · `target/release/Dahagorae.exe`와 전체 바이트 동일 |
+| 형식·버전 | Windows x64 GUI · FileVersion 및 ProductVersion `0.3.1` |
+| 속성 | ProductName·CompanyName·FileDescription 모두 `다하고래`, LegalCopyright `© 다하고래`, OriginalFilename `Dahagorae.exe` |
+| 크기 | 19,178,496바이트 · 공개 v0.3.0의 19,031,552바이트보다 146,944바이트 증가(+0.772%) |
+| SHA-256 | `48DA9C977C099A528BE144C59DFB3F1FABEB7E5B5C8289834F0515B7728E1CA2` |
+| 코드 서명 | NotSigned · 서명 없는 로컬 빌드 |
+
+[배포 검사](../ui/scripts/check-release.mjs)는 루트 실행 파일에 다시 적용해 추가 치환 0건과 동일 바이트를 확인했습니다. 검사 대상 16개 문자열은 ASCII와 UTF-16LE 모두 0건이었습니다. 사용자 프로필·개발 경로·Cargo 캐시·rustup·컴파일러 경로·디버그 파일명·저장소 도메인이 포함됩니다. COFF 심볼과 CodeView 참조도 검출되지 않았습니다. 지정한 패턴에 한정된 결과입니다.
+
+Tauri가 압축한 자산 중 실제 EXE에 포함된 데이터를 풀어 `ui/dist`와 대조했습니다. JS 2개, CSS, 배경 PNG, 글꼴 5개는 바이트가 일치했습니다. HTML은 Tauri 직렬화로 태그와 줄바꿈 표현이 달라 DOM 구조·속성·한글 제목·자산 참조를 비교해 일치했습니다. 비교 도중 문서 끝 줄바꿈과 PowerShell의 한글 파이프 인코딩 차이를 확인해 UTF-8로 재검사했습니다.
+
+프로젝트 밖의 새 임시 폴더에 동일한 해시의 EXE 한 개만 복사했습니다. 분리된 WebView2 프로필로 실행·종료·재실행했고, 두 번 모두 **다하고래 v0.3.1** 창이 응답하고 정상 종료 코드 0을 반환했습니다. 종료 후 실행 폴더에는 EXE 한 개만 있었고 시험용 폴더는 정리했습니다. 공개 배포와 기존 Release 교체는 하지 않았습니다.
+
+## G. 잔여 검증
+
+- 실제 설치·업데이트·UAC·재부팅·설정 적용·백업 원복·클립보드 붙여넣기는 [독립 환경 기록지](E2E_PLAN.md)에서 수행합니다. 현재 개발 PC에서 타사 앱과 시스템 설정을 바꾸지 않았습니다.
+- Windows 10·11 클린 이미지, WinGet 미준비·오프라인, 125%·150%·200% 배율, 저사양 PC와 물리적인 다중 GPU·부분 조회 사례는 추가 확인 대상입니다.
+- [차기 로드맵](../docs/ROADMAP.md)에 프리셋 재구성, 표준 API 기반 추가 정보의 타당성 조사, 사용성 검증과 코드 서명 검토를 분리했습니다. 이번 버전에 해당 기능이나 상주 서비스는 추가하지 않았습니다.
+
+## H. 실사용 관점의 최종 평가
+
+| 우선순위 | 남은 위험 | 다음 확인 |
+| --- | --- | --- |
+| P0 · 출고 근거 | 실제 하드웨어와 펌웨어가 제공하는 정보는 누락되거나 서로 다를 수 있습니다. 모듈·속도 일치로 채널 모드나 안정성을 확정할 수 없습니다. | 출고 전 확인 필요이면 실물 슬롯, 장치 관리자, BIOS와 제조사 도구에서 근거를 다시 확인합니다. |
+| P1 · 설치 중단 | 프로세스 종료 뒤에는 세션 이력·설치 보류가 사라집니다. 설치 프로그램이 자식 프로세스에 작업을 넘기면 대기 중인 프로세스와 실제 완료 시점이 다를 수 있습니다. | 설치 창이 모두 닫힌 뒤 등록 버전과 재부팅 요구를 확인합니다. 독립 VM에서 장시간 대기와 종료 후 재실행을 시험합니다. |
+| P1 · 공유 | 개인정보 필터가 모든 자유 입력을 식별할 수는 없습니다. 실제 외부 앱의 붙여넣기 형식과 클립보드 정책 준수는 미확인입니다. | 공유 전 미리보기를 확인하고 승인된 시험 계정에서 전송 없이 붙여넣기만 검사합니다. |
+| P2 · 환경과 배포 | 배율·해상도, WinGet 원본과 패키지 연결, 서명 없는 EXE 경고가 PC마다 다를 수 있습니다. | 배포 후보의 해시를 대조하고 클린 Windows별 화면과 복구 절차를 확인합니다. |

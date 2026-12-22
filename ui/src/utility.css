@@ -296,6 +296,47 @@ select option {
 .review-row .versions {
   max-width: 42%;
 }
+.review-list.utility-review {
+  max-height: none;
+  overflow: visible;
+}
+.utility-review .review-row {
+  padding: 9px 12px;
+}
+.review-identity {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  overflow-wrap: anywhere;
+}
+.utility-terms {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.utility-terms .text-action {
+  display: inline-flex;
+  gap: 3px;
+  margin-inline-start: 2px;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.notices + .notices {
+  margin-top: 14px;
+}
+.terms-directory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.terms-directory li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
 .selection,
 .active-job {
   margin-right: auto;
@@ -374,6 +415,11 @@ select option {
 .scan-bar .text-action svg,
 .scan-bar .spin {
   color: var(--accent);
+}
+.scan-bar .blocked-notice {
+  flex-basis: 100%;
+  color: var(--amber-ink);
+  overflow-wrap: anywhere;
 }
 .versions,
 .versions > span {
@@ -641,6 +687,10 @@ select option {
   color: #fff;
   background: var(--ocean);
 }
+.expert-toggle .expert-issues {
+  color: var(--amber-ink);
+  background: var(--amber-bg);
+}
 #expert-list {
   margin-top: 8px;
 }
@@ -826,6 +876,29 @@ select option {
   margin: 14px 0 10px;
   width: fit-content;
 }
+.drawer .badge:is(.timedOut, .denied) {
+  color: var(--amber-ink);
+  background: var(--amber-bg);
+}
+.queue-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.queue-history select {
+  max-width: min(310px, 80vw);
+  font-variant-numeric: tabular-nums;
+}
+.drawer .attempt-count {
+  margin-left: 8px;
+  display: inline-block;
+  font-weight: 600;
+  color: var(--blue);
+}
 .drawer .log-switch button {
   font-size: 13px;
   height: 28px;
@@ -857,6 +930,16 @@ select option {
 .queue-log li:nth-child(odd) {
   background: var(--bg);
 }
+.queue-log .attempt-heading {
+  display: block;
+  font-weight: 650;
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+.queue-log li > b,
+.drawer .review-row b {
+  overflow-wrap: anywhere;
+}
 .queue-log li > span:first-child {
   color: var(--quiet);
   font-variant-numeric: tabular-nums;
@@ -886,7 +969,7 @@ select option {
   border-radius: var(--radius);
   backdrop-filter: var(--frost);
 }
-/* The four presets and the three app columns plus driver panel share tracks.
+/* The two presets and the three app columns plus driver panel share tracks.
    Compact windows retain the same GPU control in the heading. */
 @media (min-width: 1130px) and (min-height: 701px) {
   .page-content.utilities {

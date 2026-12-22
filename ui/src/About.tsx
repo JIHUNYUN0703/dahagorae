@@ -1,14 +1,50 @@
 import { useState } from 'react'
 import { Modal } from './shared'
-import { records, texts } from '../../assets/notices.json'
+import { displayVersion } from './model'
+import projectLicense from '../../LICENSE?raw'
+import appNotices from '../../assets/notices.json'
+import type { Desktop } from './controller'
+import { UtilityTerms } from './UtilityTerms'
 
-export default function About({ close }: { close: () => void }) {
-  const [index, setIndex] = useState(() => records.findIndex((c) => c.name.includes('/pretendard')))
-  const entry = records[index] ?? records[0]
+function LicenseList({
+  data,
+  label,
+  initial,
+}: {
+  data: typeof appNotices
+  label: string
+  initial: string
+}) {
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      data.records.findIndex((c) => c.name.includes(initial)),
+    ),
+  )
+  const entry = data.records[index]
+  return (
+    <>
+      <select aria-label={label} value={index} onChange={(e) => setIndex(Number(e.target.value))}>
+        {data.records.map((item, i) => (
+          <option key={item.name} value={i}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <b>{entry.license}</b>
+      <small>{entry.url}</small>
+      <pre>{entry.sections.map((id) => data.texts[id]).join('\n\n')}</pre>
+    </>
+  )
+}
+
+export default function About({ d, close }: { d: Desktop; close: () => void }) {
+  const [tools, setTools] = useState<typeof appNotices>()
+  const [error, setError] = useState(false)
   return (
     <Modal
       wide
-      title="다하고래 v0.3.0"
+      title={`다하고래 v${displayVersion}`}
       close={close}
       actions={
         <button className="btn primary" onClick={close}>
@@ -33,17 +69,54 @@ export default function About({ close }: { close: () => void }) {
         앱 안에서만 만듭니다.
       </p>
       <details className="notices">
+        <summary>외부 프로그램 이용 조건</summary>
+        <p className="fine">
+          다하고래는 무료로 공개하는 Windows 유틸리티입니다. 외부 앱은 각 제작자의 약관을 따릅니다.
+          업무에 쓰거나 고객 PC에 설치해 전달할 때는 사용권과 배포 조건을 따로 확인하세요.
+        </p>
+        <ul className="terms-directory">
+          {d.startup?.catalog
+            .filter((app) => app.section !== 'custom')
+            .map((app) => (
+              <li key={app.id}>
+                <b>{app.name}</b>
+                <UtilityTerms app={app} openTool={d.openTool} />
+              </li>
+            ))}
+        </ul>
+      </details>
+      <details className="notices">
+        <summary>다하고래 소스 라이선스 · MIT</summary>
+        <pre>{projectLicense}</pre>
+      </details>
+      <details className="notices">
         <summary>오픈소스 및 글꼴 라이선스</summary>
-        <select aria-label="구성 요소" value={index} onChange={(e) => setIndex(Number(e.target.value))}>
-          {records.map((item, i) => (
-            <option key={item.name} value={i}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <b>{entry.license}</b>
-        <small>{entry.url}</small>
-        <pre>{entry.sections.map((id) => texts[id]).join('\n\n')}</pre>
+        <LicenseList data={appNotices} label="구성 요소" initial="/pretendard" />
+      </details>
+      <details
+        className="notices"
+        onToggle={(e) => {
+          if (!e.currentTarget.open || tools) return
+          setError(false)
+          import('../../assets/toolchain-notices.json')
+            .then(({ default: data }) => setTools(data))
+            .catch(() => setError(true))
+        }}
+      >
+        <summary>Rust 표준 라이브러리 및 빌드 도구 고지</summary>
+        {tools ? (
+          <LicenseList
+            data={tools}
+            label="표준 라이브러리 및 빌드 도구"
+            initial="Rust Standard Library"
+          />
+        ) : (
+          <p className="fine" role="status">
+            {error
+              ? '고지를 열지 못했습니다. 접었다가 다시 펼쳐 주세요.'
+              : '내장 고지를 불러오는 중입니다.'}
+          </p>
+        )}
       </details>
     </Modal>
   )

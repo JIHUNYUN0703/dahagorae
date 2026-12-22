@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, on } from './bridge'
+import { mergeQueue } from './queueSession'
 import {
   byId,
+  type Availability,
+  type Batch,
   type Inspection,
   type Outcome,
   type ProbeProgress,
@@ -9,7 +12,7 @@ import {
   type ScanProgress,
   type Startup,
   type Tab,
-  type Tool,
+  type ToolTarget,
   type Versions,
   type Work,
 } from './model'
@@ -22,12 +25,17 @@ export function useDesktop() {
   const [fatal, setFatal] = useState('')
   const [tab, setTab] = useState<Tab>('apps')
   const [inspection, setInspection] = useState<Inspection | null>(null)
+  const generation = useRef(0)
+  const [memo, setMemo] = useState('')
+  const [detectFailed, setDetectFailed] = useState(false)
   const [versions, setVersions] = useState<Versions>({})
   const [queue, setQueue] = useState<Queue | null>(null)
+  const currentQueue = useRef<Queue | null>(null)
   const [result, setResult] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState<Work | null>(null)
   const [probe, setProbe] = useState<ProbeProgress>()
   const [scan, setScan] = useState<ScanProgress>()
+  const scanningIds = useRef<Set<string> | null>(null)
   const [stopping, setStopping] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
   const lock = useRef<Work | null>(null)
@@ -38,10 +46,17 @@ export function useDesktop() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  const syncQueue = useCallback((q: Queue) => {
-    setQueue(q)
-    const status = q.jobs.flatMap((j) => (j.version ? [j.version] : []))
-    setVersions((prev) => ({ ...prev, ...byId(status) }))
+  const syncQueue = useCallback((q: Queue, source: 'startup' | 'progress' | 'result') => {
+    const next = mergeQueue(currentQueue.current, q, source === 'progress')
+    if (!next) return false
+    currentQueue.current = next
+    setQueue(next)
+    if (source !== 'startup') {
+      // A scan between attempts may have newer versions for earlier successes.
+      const status = q.jobs.flatMap((j) => (j.version && j.attempt === q.retries + 1 ? [j.version] : []))
+      if (status.length) setVersions((prev) => ({ ...prev, ...byId(status) }))
+    }
+    return true
   }, [])
   useEffect(() => {
     let mounted = true
@@ -50,9 +65,11 @@ export function useDesktop() {
       const data = await api.startup()
       if (!mounted) return
       setStartup(data)
-      setVersions(byId(data.availability))
-      setInspection(data.inspection)
-      setQueue(data.queue)
+      if (!data.queue || syncQueue(data.queue, 'startup')) setVersions(byId(data.availability))
+      if (data.inspection && data.inspection.generation >= generation.current) {
+        generation.current = data.inspection.generation
+        setInspection(data.inspection)
+      }
       setResult(data.result)
       lock.current = data.active
       setBusy(data.active)
@@ -63,9 +80,14 @@ export function useDesktop() {
         }, 650)
     }
     const listeners = [
-      on('probe-progress', (p) => setProbe(p)),
-      on('queue-progress', syncQueue),
+      on('probe-progress', (p) => {
+        if (lock.current === 'detect') setProbe(p)
+      }),
+      on('queue-progress', (q) => {
+        if (lock.current === 'queue') syncQueue(q, 'progress')
+      }),
       on('scan-progress', (p) => {
+        if (!scanningIds.current?.has(p.item.id)) return
         setVersions((prev) => ({ ...prev, [p.item.id]: p.item }))
         setScan(p)
       }),
@@ -106,29 +128,69 @@ export function useDesktop() {
     [notify],
   )
 
-  const detectOn = (destination: Tab) =>
+  const detectOn = (destination: Tab, clearMemo = false) =>
     perform('detect', async () => {
       setProbe(undefined)
+      setDetectFailed(false)
       setInspection(null)
       setTab(destination)
-      const info = await api.detect()
-      setInspection(info)
-      return info
+      try {
+        const info = await api.detect()
+        if (info.generation <= generation.current)
+          throw new Error('이전 감지 결과입니다. 다시 감지하세요.')
+        generation.current = info.generation
+        if (clearMemo) setMemo('')
+        setInspection(info)
+        return info
+      } catch (error) {
+        setDetectFailed(true)
+        throw error
+      }
     })
   const detect = () => detectOn('inspect')
+  const clearAndDetect = () => detectOn('inspect', true)
   const detectHere = () => detectOn('apps')
   const scanApps = (ids: string[]) =>
     perform('scan', async () => {
       setScan(undefined)
-      setVersions((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !ids.includes(id))))
-      const found = await api.scan(ids)
-      setVersions((prev) => ({ ...prev, ...byId(found) }))
+      const requested = new Set(ids)
+      const unrelated = (prev: Versions) =>
+        Object.fromEntries(Object.entries(prev).filter(([id]) => !requested.has(id)))
+      setVersions(unrelated)
+      scanningIds.current = requested
+      let found: Availability[] = []
+      try {
+        found = await api.scan(ids)
+      } finally {
+        // Stop progress before waiting for the installer snapshot. Cancelled
+        // or failed scans can return only a subset, even after emitting more.
+        scanningIds.current = null
+        const verified = byId(found)
+        setVersions((prev) => ({ ...unrelated(prev), ...verified }))
+      }
+      if (currentQueue.current?.blockedIds.length) {
+        // Only native code can confirm a timed-out installer has exited.
+        const snapshot = await api.startup()
+        if (snapshot.queue) syncQueue(snapshot.queue, 'startup')
+      }
       const count = found.filter((s) => s.state === 'update').length
       const failed = found.filter((s) => s.state === 'unavailable' || s.state === 'unknown').length
       notify(
         `버전 확인 ${found.length}/${ids.length}개 · 업데이트 ${count}개${failed ? ` · 확인 필요 ${failed}개` : ''}`,
         failed > 0,
       )
+    })
+  const runQueue = ({ ids, mode, retryBatch }: Batch, officeConfirmed: boolean) =>
+    perform('queue', async () => {
+      // Hide the previous batch while waiting for the first native event, but
+      // restore it if starting a new batch fails before any progress arrives.
+      setQueue(null)
+      try {
+        const q = await api.install(ids, mode, officeConfirmed, retryBatch)
+        if (syncQueue(q, 'result')) return q
+      } finally {
+        setQueue(currentQueue.current)
+      }
     })
   const cancel = async () => {
     setStopping(true)
@@ -139,7 +201,7 @@ export function useDesktop() {
       notify(message(e), true)
     }
   }
-  const openTool = (t: Tool) => api.tool(t).catch((e) => notify(message(e), true))
+  const openTool = (t: ToolTarget) => api.tool(t).catch((e) => notify(message(e), true))
   return {
     startup,
     fatal,
@@ -148,8 +210,7 @@ export function useDesktop() {
     tab,
     setTab,
     queue,
-    setQueue,
-    syncQueue,
+    runQueue,
     result,
     setResult,
     busy,
@@ -161,6 +222,10 @@ export function useDesktop() {
     setNotice,
     notify,
     detect,
+    clearAndDetect,
+    detectFailed,
+    memo,
+    setMemo,
     detectHere,
     scanApps,
     cancel,

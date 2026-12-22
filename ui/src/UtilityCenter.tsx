@@ -19,7 +19,6 @@ import {
   X,
 } from 'lucide-react'
 import type { Desktop } from './controller'
-import { api } from './bridge'
 import {
   byId,
   filterApps,
@@ -29,11 +28,20 @@ import {
   toolLabel,
   type App,
   type Availability,
-  type Mode,
+  type Batch,
 } from './model'
-import { addApps, packStatus, removeApps, togglePack, type Selection } from './appSelection'
+import {
+  addApps,
+  inPreset,
+  packStatus,
+  removeApps,
+  selectionBatches,
+  togglePack,
+  type Selection,
+} from './appSelection'
 import { AppIcon, AppSymbol, CheckMark, Heading, Progress, Select, Spinner } from './shared'
-import { BatchConfirm, QueueDrawer, type Batch } from './UtilityQueue'
+import { BatchConfirm, QueueDrawer } from './UtilityQueue'
+import { resultNotice, retryRequest, stopLabel } from './queueSession'
 import { packageName, Versions } from './UtilityVersion'
 import { DriverButton } from './DriverButton'
 
@@ -47,7 +55,7 @@ const filters = [
   ['update', '업데이트'],
   ['missing', '미설치'],
   ['current', '최신'],
-  ['installed', '지정 버전 이상'],
+  ['installed', '설치됨'],
   ['issues', '확인 필요'],
   ['portable', '포터블'],
 ] as const
@@ -86,6 +94,7 @@ function AppTile({
   version,
   onClick,
   disabled,
+  blocked,
   showNote,
   openTool,
 }: {
@@ -95,6 +104,7 @@ function AppTile({
   version?: Availability
   onClick: () => void
   disabled: boolean
+  blocked: boolean
   openTool: Desktop['openTool']
 }) {
   const download = officialDownload(app.id)
@@ -106,7 +116,7 @@ function AppTile({
       aria-label={app.name}
       aria-checked={selected}
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || blocked}
       title={`${sourceLabel[app.source]} · ${packageName(app, version)}${version ? '\n' + version.note : ''}`}
       className="app-tile"
     >
@@ -121,6 +131,7 @@ function AppTile({
         ) : (
           <Versions v={version} target={app.targetVersion} />
         )}
+        {blocked && <span className="tile-desc caution">확인 전 설치 보류</span>}
         {showNote && version && <span className="tile-desc issue-note">{version.note}</span>}
       </span>
       <CheckMark on={selected} />
@@ -150,9 +161,10 @@ function AppTile({
 
 export function UtilityCenter({ d }: { d: Desktop }) {
   const { catalog, catalogWarning, toolsReady } = d.startup!
+  const appsById = byId(catalog)
+  const blocked = new Set(d.queue?.blockedIds)
   const [selection, setSelection] = useState<Selection>(() => new Map())
   const selected = [...selection.keys()]
-  const [mode, setMode] = useState<Mode>('ensure')
   const [category, setCategory] = useState('')
   const [filter, setFilter] = useState('')
   const [term, setTerm] = useState('')
@@ -171,20 +183,25 @@ export function UtilityCenter({ d }: { d: Desktop }) {
   const categories = [...new Set(catalog.map((item) => item.category))]
   const isUpdate = (item: App) => d.versions[item.id]?.state === 'update'
   const updates = catalog.filter(isUpdate)
-  // Individual apps stay out of new bulk installs. Updates can include an
-  // already installed expert app only while its section is open.
-  const bulkEligible = (a: App) => a.section === 'standard' || (a.section === 'expert' && expertOpen)
-  const visible = shown.filter(bulkEligible)
-  const bulkApps = visible.filter((a) => !a.excludeFromSelectAll)
-  const visibleUpdates = visible.filter(isUpdate)
-  const expertUpdates = experts.filter(isUpdate).length
+  const bulkEligible = (a: App) => inPreset(a) && !blocked.has(a.id)
+  const bulkApps = shown.filter((a) => bulkEligible(a) && !selection.has(a.id))
   const allUpdates = updates.filter(bulkEligible)
-  const problems = catalog.filter((item) =>
-    ['unknown', 'unavailable'].includes(d.versions[item.id]?.state ?? ''),
+  // Visible update selection may retain *explicitly checked* individual apps.
+  // The catalog-wide command above never takes input from this UI state.
+  const visibleUpdates = shown.filter(
+    (a) =>
+      isUpdate(a) &&
+      !blocked.has(a.id) &&
+      (inPreset(a) || (selection.has(a.id) && (a.section !== 'expert' || expertOpen))),
   )
+  const isProblem = (item: App) => ['unknown', 'unavailable'].includes(d.versions[item.id]?.state ?? '')
+  const expertUpdates = experts.filter(isUpdate).length
+  const expertProblems = experts.filter(isProblem).length
+  const problems = catalog.filter(isProblem)
   const scanning = d.busy === 'scan'
   const running = d.busy === 'queue'
   const queue = d.queue
+  const batches = selectionBatches(selection, retryRequest(queue))
   const checked = Object.values(d.versions).filter(Boolean).length
   const folderReady =
     toolsReady || catalog.some((a) => a.source === 'direct' && d.versions[a.id]?.installed)
@@ -197,8 +214,22 @@ export function UtilityCenter({ d }: { d: Desktop }) {
     if (gridRef.current) gridRef.current.scrollTop = 0
     if (pageRef.current) pageRef.current.scrollTop = 0
   }
+  function revealExperts(nextTerm: string, nextCategory: string, nextFilter: string) {
+    const matches = filterApps(catalog, nextTerm, nextCategory, nextFilter, selected, d.versions)
+    const hasExpert = matches.some((a) => a.section === 'expert')
+    if (!hasExpert) return
+    const expertOnly = !matches.some((a) => a.section !== 'expert')
+    if (
+      nextFilter === 'portable' ||
+      nextFilter === 'issues' ||
+      nextFilter === 'update' ||
+      (nextFilter === 'selected' && expertSelected.length > 0) ||
+      nextTerm.trim() !== '' ||
+      ((nextCategory !== '' || nextFilter !== '') && expertOnly)
+    )
+      setExpertOpen(true)
+  }
   function toggleApp(id: string) {
-    if (!selection.has(id)) setMode('ensure')
     setSelection((prev) => (prev.has(id) ? removeApps(prev, [id]) : addApps(prev, [id])))
   }
   function reset() {
@@ -211,7 +242,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
   function narrow(value: string) {
     changeList(() => {
       setFilter(value)
-      if (value === 'portable' || (value === 'selected' && expertSelected.length)) setExpertOpen(true)
+      revealExperts(term, category, value)
     })
   }
   function chooseUpdates() {
@@ -219,13 +250,12 @@ export function UtilityCenter({ d }: { d: Desktop }) {
       addApps(
         new Map(),
         visibleUpdates.map((app) => app.id),
+        'updates',
       ),
     )
-    setMode('updates')
   }
   function clear() {
     setSelection(new Map())
-    setMode('ensure')
   }
   function toggleExperts() {
     setExpertOpen(!expertOpen)
@@ -243,29 +273,46 @@ export function UtilityCenter({ d }: { d: Desktop }) {
         version={d.versions[app.id]}
         onClick={() => toggleApp(app.id)}
         disabled={running}
+        blocked={blocked.has(app.id)}
         openTool={d.openTool}
       />
     ))
   }
+  function selectionAction(request: Batch = { ids: [], mode: 'ensure' }) {
+    const mixed = batches.length > 1
+    const updateLabel = mixed ? '업데이트 전용' : '선택 업데이트'
+    let label = request.mode === 'updates' ? updateLabel : '선택 설치·업데이트'
+    if (request.retryBatch !== undefined) label = mixed ? `${label} 재시도` : '선택 항목 재시도'
+    return (
+      <button
+        key={request.mode}
+        className="btn primary"
+        disabled={!!d.busy || !request.ids.length || request.ids.some((id) => blocked.has(id))}
+        onClick={() => setBatch(request)}
+        title={mixed ? request.ids.map((id) => appsById[id].name).join(' · ') : undefined}
+      >
+        <Download size={17} />
+        {label}
+        {mixed && ` (${request.ids.length})`}
+      </button>
+    )
+  }
   async function install(officeConfirmed: boolean) {
     if (!batch || d.busy) return
-    const { ids, mode } = batch
     setBatch(undefined)
-    d.setQueue(null)
     setHistory(true)
-    await d.perform('queue', async () => {
-      const q = await api.install(ids, mode, officeConfirmed)
-      d.syncQueue(q)
-      const retry = q.jobs
-        .filter((job) => ['cancelled', 'failed', 'unconfirmed'].includes(job.phase))
-        .map((job) => job.id)
-      setSelection((prev) => addApps(removeApps(prev, ids), retry))
-      if (q.stopping)
-        d.notify(`작업 중단 · 취소 ${q.jobs.filter((j) => j.phase === 'cancelled').length}개`, true)
-      else if (retry.length)
-        d.notify(`작업 종료 · ${retry.length}개 항목의 사유를 작업 내역에서 확인하세요.`, true)
-      else d.notify(`작업 종료 · ${q.done}개 처리`)
-    })
+    const q = await d.runQueue(batch, officeConfirmed)
+    if (!q) {
+      setHistory(false)
+      return
+    }
+    const failed = retryRequest(q)?.ids ?? []
+    setSelection((prev) => addApps(removeApps(prev, batch.ids), failed, batch.mode))
+    const notice = resultNotice(q, appsById)
+    d.notify(
+      notice ?? `작업 종료 · ${q.done}개 처리${q.rebootRequired ? ' · 재부팅 필요' : ''}`,
+      !!notice,
+    )
   }
 
   return (
@@ -311,13 +358,14 @@ export function UtilityCenter({ d }: { d: Desktop }) {
         <section className="quick" aria-label="빠른 선택">
           <div className="pack-grid">
             {packs.map(([key, title, Icon]) => {
-              const apps = catalog.filter((a) => a.section === 'standard' && a.packs.includes(key))
+              const apps = catalog.filter((a) => inPreset(a) && a.packs.includes(key))
               if (!apps.length) return null
-              const ids = apps.map((a) => a.id)
+              const ids = apps.filter(bulkEligible).map((a) => a.id)
               const { active, count } = packStatus(selection, key, ids)
               const shared = ids.length - count
               const details = [
-                apps.map((a) => a.name).join(' · '),
+                ids.map((id) => appsById[id].name).join(' · '),
+                ids.length < apps.length ? `설치 보류 ${apps.length - ids.length}개 제외` : '',
                 active ? `중복 제외 ${count}개 선택` : `${count}개 추가`,
                 shared ? `이미 포함된 앱 ${shared}개` : '',
               ]
@@ -328,9 +376,9 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                   key={key}
                   aria-pressed={active}
                   className="pack"
-                  disabled={running}
+                  disabled={running || !ids.length}
                   onClick={() => {
-                    if (!active && count) setMode('ensure')
+                    if (!active && count === 0) return
                     setSelection((prev) => togglePack(prev, key, ids))
                     reset()
                   }}
@@ -349,7 +397,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
             })}
           </div>
         </section>
-        {(scanning || checked > 0) && (
+        {(scanning || checked > 0 || blocked.size > 0) && (
           <div className="scan-bar" role="status">
             {scanning ? (
               <>
@@ -371,18 +419,31 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                 <button
                   className="text-action"
                   onClick={() => {
-                    reset()
-                    setFilter('update')
+                    changeList(() => {
+                      setTerm('')
+                      setCategory('')
+                      setFilter('update')
+                      revealExperts('', '', 'update')
+                    })
                   }}
                 >
-                  업데이트 {updates.length}개
+                  업데이트 가능 {updates.length}개
                 </button>
+                {updates.length > allUpdates.length && (
+                  <span title="개별 선택 앱 및 설치 보류 항목은 일괄 업데이트에서 제외합니다.">
+                    개별 확인 {updates.length - allUpdates.length}개
+                  </span>
+                )}
                 {problems.length > 0 && (
                   <button
                     className="text-action caution"
                     onClick={() => {
-                      reset()
-                      setFilter('issues')
+                      changeList(() => {
+                        setTerm('')
+                        setCategory('')
+                        setFilter('issues')
+                        revealExperts('', '', 'issues')
+                      })
                     }}
                   >
                     확인 필요 {problems.length}개
@@ -398,16 +459,24 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                     앱 설치 관리자 열기
                   </button>
                 )}
-                {allUpdates.length > 0 && (
+                {updates.length > 0 && (
                   <button
                     className="text-action end"
-                    title="일반 앱과 펼쳐 둔 전문가 도구의 업데이트를 확인합니다."
-                    disabled={!!d.busy}
+                    title="검색·필터와 관계없이 기본 필수와 PC 점검 앱만 업데이트합니다."
+                    disabled={!!d.busy || !allUpdates.length}
                     onClick={() => setBatch({ ids: allUpdates.map((a) => a.id), mode: 'updates' })}
                   >
-                    모두 업데이트
+                    일괄 업데이트 {allUpdates.length}개
                     <ChevronRight size={14} />
                   </button>
+                )}
+                {blocked.size > 0 && (
+                  <span className="blocked-notice">
+                    {Array.from(blocked, (id) => appsById[id].name).join(' · ')} 설치 보류 · 설치 창이
+                    닫힌 뒤 전체 버전 확인을 눌러 주세요.
+                    {queue?.rebootRequired &&
+                      ' 재부팅이 필요하면 모든 설치가 끝난 뒤 Windows를 다시 시작하세요.'}
+                  </span>
                 )}
               </>
             )}
@@ -431,13 +500,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                   changeList(() => {
                     const query = e.target.value
                     setTerm(query)
-                    if (
-                      query.trim() &&
-                      filterApps(catalog, query, category, filter, selected, d.versions).some(
-                        (a) => a.section === 'expert',
-                      )
-                    )
-                      setExpertOpen(true)
+                    revealExperts(query, category, filter)
                   })
                 }
               />
@@ -454,7 +517,12 @@ export function UtilityCenter({ d }: { d: Desktop }) {
             <Select
               label="분류"
               value={category}
-              onChange={(v) => changeList(() => setCategory(v))}
+              onChange={(v) =>
+                changeList(() => {
+                  setCategory(v)
+                  revealExperts(term, v, filter)
+                })
+              }
               options={[['', '전체 분류'], ...categories.map((name) => [name, name] as const)]}
             />
             <Select
@@ -475,26 +543,25 @@ export function UtilityCenter({ d }: { d: Desktop }) {
             </div>
             <div className="bulk-select" role="group" aria-label="앱 일괄 선택">
               <button
-                disabled={running || !bulkApps.length || bulkApps.every((a) => selected.includes(a.id))}
+                disabled={running || !bulkApps.length}
                 title="현재 보이는 기본 필수와 PC 점검 앱을 추가합니다. 개별 선택 항목은 제외합니다."
-                onClick={() => {
-                  setMode('ensure')
+                onClick={() =>
                   setSelection((prev) =>
                     addApps(
                       prev,
                       bulkApps.map((a) => a.id),
                     ),
                   )
-                }}
+                }
               >
-                전체 선택
+                기본·점검 앱 선택 (+{bulkApps.length})
               </button>
               <button
                 disabled={running || !visibleUpdates.length || scanning}
-                title="현재 목록에서 업데이트가 확인된 앱만 선택합니다. 선택 설치 항목은 제외합니다."
+                title="현재 표시된 기본·점검 앱과 직접 체크한 앱 중 업데이트 가능한 항목만 남깁니다."
                 onClick={chooseUpdates}
               >
-                업데이트만 선택
+                표시된 업데이트 선택 ({visibleUpdates.length})
               </button>
               <button disabled={running || !selected.length} onClick={clear}>
                 선택 해제
@@ -537,6 +604,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                   전문가 도구 <span className="expert-count">{experts.length}개</span>
                   {expertSelected.length > 0 && <b>선택 {expertSelected.length}개</b>}
                   {expertUpdates > 0 && <b className="expert-updates">업데이트 {expertUpdates}개</b>}
+                  {expertProblems > 0 && <b className="expert-issues">확인 필요 {expertProblems}개</b>}
                   <ChevronDown className="expert-chevron" size={18} aria-hidden />
                 </button>
               </h3>
@@ -577,13 +645,11 @@ export function UtilityCenter({ d }: { d: Desktop }) {
           <>
             <div className="active-job">
               <Spinner />
-              <span>
-                설치 작업 중 {queue?.done ?? 0}/{queue?.jobs.length ?? selected.length}
-              </span>
-              <Progress done={queue?.done ?? 0} total={queue?.jobs.length ?? selected.length} />
+              <span>{queue ? `설치 작업 중 ${queue.done}/${queue.jobs.length}` : '설치 준비 중'}</span>
+              {queue && <Progress done={queue.done} total={queue.jobs.length} />}
             </div>
-            <button className="btn" disabled={d.stopping || queue?.stopping} onClick={d.cancel}>
-              {d.stopping || queue?.stopping ? '취소 요청됨' : '남은 작업 취소'}
+            <button className="btn" disabled={!queue || d.stopping || queue.stopping} onClick={d.cancel}>
+              {stopLabel(queue, d.stopping)}
             </button>
             <button className="btn primary" disabled={!queue} onClick={() => setHistory(true)}>
               진행 상황
@@ -596,8 +662,12 @@ export function UtilityCenter({ d }: { d: Desktop }) {
               disabled={!selected.length}
               title="선택한 앱만 보기"
               onClick={() => {
-                reset()
-                narrow('selected')
+                changeList(() => {
+                  setTerm('')
+                  setCategory('')
+                  setFilter('selected')
+                  revealExperts('', '', 'selected')
+                })
               }}
             >
               <ListChecks size={18} aria-hidden />
@@ -607,32 +677,27 @@ export function UtilityCenter({ d }: { d: Desktop }) {
               <b>개 선택</b>
               {selected.length > 0 && <ChevronRight size={15} />}
             </button>
+            {queue?.rebootRequired && <span className="badge review">재부팅 필요</span>}
             {queue && (
               <button
                 className="btn"
                 onClick={() => setHistory(true)}
-                title="최근 설치 대기열과 작업 로그"
+                title="이번 실행의 설치 작업과 재시도 로그"
               >
                 <History size={16} />
                 작업 내역
               </button>
             )}
-            <button
-              className="btn primary"
-              disabled={!!d.busy || !selected.length}
-              onClick={() => setBatch({ ids: selected, mode })}
-            >
-              <Download size={17} />
-              {mode === 'updates' && selected.length ? '선택 업데이트' : '선택 설치·업데이트'}
-            </button>
+            {batches.length ? batches.map(selectionAction) : selectionAction()}
           </>
         )}
       </footer>
       {batch && (
         <BatchConfirm
           d={d}
-          apps={batch.ids.map((id) => byId(catalog)[id])}
+          apps={batch.ids.map((id) => appsById[id])}
           mode={batch.mode}
+          retry={batch.retryBatch !== undefined}
           close={() => setBatch(undefined)}
           start={install}
         />

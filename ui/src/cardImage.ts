@@ -1,4 +1,4 @@
-import type { Card, Level, PartKind } from './model'
+import { levelLabel, type Card, type Level, type PartKind } from './model'
 import logo from '../../assets/icon.svg'
 
 const title = '#132f4c',
@@ -51,6 +51,7 @@ export async function drawCard(data: Card): Promise<string> {
   await Promise.all([
     mark.decode(),
     document.fonts.load(font(19, 760), 'PC 출고 카드 다하고래'),
+    document.fonts.load(font(17, 660), 'PC 0123456789'),
     document.fonts.ready,
   ])
   const canvas = document.createElement('canvas')
@@ -72,22 +73,75 @@ export async function drawCard(data: Card): Promise<string> {
     const height = Math.max(values.length * 23 + notes.length * 20, labels.length * 20, 28) + 21
     return { item, values, notes, labels, height }
   })
-  const attention = data.attention.flatMap((s) => layout(s, width - 2 * padding - 36, 14, 500))
+  const a = data.assessment
+  const inner = padding + 18
+  const right = width - inner
+  const stamp = layout(
+    `감지 일시  ${data.detectedAt}   ·   다하고래 v${data.version}`,
+    width - 2 * padding,
+    13,
+    520,
+  )
+  const header = 70 + stamp.length * 20
+  // Lay out pills and wrapped messages using exactly the font used to paint them.
+  ctx.font = font(15, 700)
+  const captionWidth =
+    Math.ceil(Math.max(measure('기본 설정 검수'), measure('부품 정보 확인'), measure('종합 결과'))) + 16
+  const detailX = inner + captionWidth
+  let x = detailX
+  let top = 14
+  const pills = a.summary.map(({ level, label, count }) => {
+    const value = `${label} ${count}`
+    ctx.font = font(14, 670)
+    const w = Math.ceil(measure(value)) + 20
+    if (x + w > right) {
+      top += 33
+      x = inner
+    }
+    const pill = { x, top, w, value, level }
+    x += w + 7
+    return pill
+  })
+  const attention = a.attention.flatMap((s) => layout(s, right - inner, 14, 500))
+  const componentSummary = layout(a.componentSummary, right - detailX, 14, 620)
+  const findings = a.components.map((f) => {
+    const label = levelLabel[f.level]
+    ctx.font = font(13, 670)
+    const w = Math.ceil(measure(label)) + 16
+    const lines = layout(f.message, right - inner - w - 10, 14, 580)
+    return { label, w, lines, level: f.level }
+  })
+  const verdict = layout(a.verdict, right - detailX, 16, 730)
+  const summaryHeight =
+    top +
+    36 +
+    attention.length * 21 +
+    4 +
+    componentSummary.length * 23 +
+    findings.reduce((h, f) => h + f.lines.length * 21 + 8, 0) +
+    19 +
+    verdict.length * 24 +
+    14
   const memo = data.memo
     ? data.memo.split('\n').flatMap((line) => layout(line, width - 2 * padding, 15, 490))
     : []
-  const summaryHeight = 66 + attention.length * 21
+  const scope = a.scope.flatMap((s) => layout(s, width - 2 * padding, 13, 520))
   const height =
-    76 +
+    header +
+    6 +
     rows.reduce((h, r) => h + r.height, 0) +
     summaryHeight +
-    (memo.length ? 47 + memo.length * 22 : 0) +
-    padding
-  if (height * 2 > 8192)
-    throw new Error('이미지에 담을 수 있는 길이를 초과했습니다. 텍스트 복사를 이용하세요.')
-  canvas.width = width * 2
-  canvas.height = height * 2
-  ctx.scale(2, 2)
+    (memo.length ? 44 + memo.length * 22 : 0) +
+    18 +
+    scope.length * 19 +
+    19
+  // Stay inside the native clipboard decoder's limit, including unusually
+  // long multi-device cards. Never truncate a finding to make the image fit.
+  const scale = Math.min(2, Math.floor((8192 * 100) / height) / 100)
+  if (scale < 1) throw new Error('이미지에 담을 수 있는 길이를 초과했습니다. 텍스트 복사를 이용하세요.')
+  canvas.width = Math.ceil(width * scale)
+  canvas.height = Math.ceil(height * scale)
+  ctx.scale(scale, scale)
   function rect(x: number, y: number, w: number, h: number, r: number, fill: string) {
     ctx!.beginPath()
     ctx!.roundRect(x, y, w, h, r)
@@ -100,14 +154,15 @@ export async function drawCard(data: Card): Promise<string> {
     ctx!.textBaseline = 'middle'
     ctx!.fillText(value, x, y)
   }
-  rect(0, 0, width, height, 0, '#ffffff')
+  rect(0, 0, canvas.width / scale, canvas.height / scale, 0, '#ffffff')
   text('PC 출고 카드', padding, 36, 26, 775, title)
   const brand = '다하고래'
   ctx.font = font(19, 760)
   const brandX = width - padding - Math.ceil(measure(brand))
   ctx.drawImage(mark, brandX - 39, 20, 32, 32)
   text(brand, brandX, 37, 19, 760, title)
-  let y = 70
+  stamp.forEach((s, i) => text(s, padding, 64 + i * 20, 13, 520, secondary))
+  let y = header
   for (const row of rows) {
     rect(padding, y, width - 2 * padding, 1, 0, line)
     const middle = y + row.height / 2
@@ -136,21 +191,47 @@ export async function drawCard(data: Card): Promise<string> {
   }
   y += 6
   rect(padding, y, width - 2 * padding, summaryHeight, 12, '#edf3f8')
-  text('자동 검수', padding + 18, y + 30, 16, 700, title)
-  let x = padding + 102
-  for (const badge of data.summary) {
-    const label = `${badge.label} ${badge.count}`
-    ctx.font = font(14, 670)
-    const w = Math.ceil(measure(label)) + 20
-    rect(x, y + 16, w, 27, 7, badges[badge.level][0])
-    text(label, x + 10, y + 30, 14, 670, badges[badge.level][1])
-    x += w + 7
+  text('기본 설정 검수', inner, y + 28, 15, 700, title)
+  for (const pill of pills) {
+    rect(pill.x, y + pill.top, pill.w, 27, 7, badges[pill.level][0])
+    text(pill.value, pill.x + 10, y + pill.top + 14, 14, 670, badges[pill.level][1])
   }
-  attention.forEach((s, i) => text(s, padding + 18, y + 59 + 21 * i, 14, 500, secondary))
-  y += summaryHeight
+  y += top + 36
+  for (const s of attention) {
+    text(s, inner, y + 10, 14, 500, secondary)
+    y += 21
+  }
+  y += 4
+  text('부품 정보 확인', inner, y + 11, 15, 700, title)
+  for (const s of componentSummary) {
+    text(s, detailX, y + 11, 14, 620, title)
+    y += 23
+  }
+  for (const f of findings) {
+    y += 8
+    rect(inner, y - 1, f.w, 23, 6, badges[f.level][0])
+    text(f.label, inner + 8, y + 10, 13, 670, badges[f.level][1])
+    for (const s of f.lines) {
+      text(s, inner + f.w + 10, y + 10, 14, 580, title)
+      y += 21
+    }
+  }
+  rect(inner, y + 9, right - inner, 1, 0, line)
+  y += 19
+  text('종합 결과', inner, y + 12, 15, 700, title)
+  for (const s of verdict) {
+    text(s, detailX, y + 12, 16, 730, a.level === 'unknown' ? badges.review[1] : badges[a.level][1])
+    y += 24
+  }
+  y += 14
   if (memo.length) {
-    text('벤치마크 / 세팅 메모', padding, y + 27, 15, 700, title)
+    text('사용자 작성 · 벤치마크 / 세팅 메모', padding, y + 27, 15, 700, title)
     memo.forEach((s, i) => text(s, padding, y + 54 + 22 * i, 15, 490, secondary))
+    y += 44 + memo.length * 22
   }
-  return canvas.toDataURL('image/png')
+  scope.forEach((s, i) => text(s, padding, y + 27 + i * 19, 13, 520, secondary))
+  const image = canvas.toDataURL('image/png')
+  if (!image.startsWith('data:image/png;base64,') || image.length > 16 * 1024 * 1024)
+    throw new Error('이미지를 만들 수 없습니다. 텍스트 복사를 이용하세요.')
+  return image
 }

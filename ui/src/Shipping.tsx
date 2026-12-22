@@ -3,14 +3,15 @@ import { CheckCircle2, ClipboardCopy, FileImage, LockKeyhole, NotebookPen } from
 import { api } from './bridge'
 import type { Desktop } from './controller'
 import type { Card } from './model'
-import { clock } from './model'
+import { detectedAt } from './model'
 import { drawCard } from './cardImage'
 import { NeedDetection } from './Inspection'
 import { Heading, Spinner } from './shared'
 
 type Ready = { memo: string; data: Card; image?: string; imageError?: string }
 export function Shipping({ d }: { d: Desktop }) {
-  const [memo, setMemo] = useState('')
+  // This component is keyed by generation. Only the draft lives across scans.
+  const { memo, setMemo } = d
   const [ready, setReady] = useState<Ready>()
   const [error, setError] = useState('')
   const info = d.inspection
@@ -46,7 +47,7 @@ export function Shipping({ d }: { d: Desktop }) {
   // Keep the layout stable while typing. Only the current, fully validated card
   // can ever be copied. A failed validation clears the preview entirely.
   const card = ready?.memo === memo ? ready : undefined
-  const updating = !card && !error
+  const updating = !!info && !card && !error
   async function copy(image: boolean) {
     if (!info || !card || (image && !card.image)) return
     await d.perform('copy', async () => {
@@ -64,16 +65,18 @@ export function Shipping({ d }: { d: Desktop }) {
         title="출고 카드"
         subtitle={
           info
-            ? `${clock(info.time)} 감지 기준 · 부품 사양과 검수 요약만 카드에 담습니다.`
+            ? `${detectedAt(info.time)} 감지 기준 · 자동 판정과 사용자 메모를 구분해 표시합니다.`
             : '출고할 PC의 사양과 검수 결과를 공유하세요.'
         }
       />
-      {!info ? (
+      {!info && !memo ? (
         <NeedDetection d={d} card />
       ) : (
         <div className="shipping-layout">
           <section className="shipping-preview" aria-busy={updating}>
-            {ready?.image && !error ? (
+            {!info ? (
+              <NeedDetection d={d} card />
+            ) : ready?.image && !error ? (
               <>
                 <img
                   className="shipping-image"
@@ -96,7 +99,21 @@ export function Shipping({ d }: { d: Desktop }) {
                         {l.title} {l.value} {l.detail}
                       </p>
                     ))}
-                    {card.data.attention.join(' ')} {card.data.memo}
+                    <p>
+                      감지 일시 {card.data.detectedAt} · 다하고래 v{card.data.version}
+                    </p>
+                    <p>
+                      기본 설정 검수{' '}
+                      {card.data.assessment.summary.map((c) => `${c.label} ${c.count}`).join(' · ')}
+                    </p>
+                    <p>{card.data.assessment.attention.join(' ')}</p>
+                    <p>부품 정보 확인 {card.data.assessment.componentSummary}</p>
+                    {card.data.assessment.components.map((f) => (
+                      <p key={f.target + f.code}>{f.message}</p>
+                    ))}
+                    <p>종합 결과 {card.data.assessment.verdict}</p>
+                    {card.data.memo && <p>사용자 작성 · {card.data.memo}</p>}
+                    <p>{card.data.assessment.scope.join(' · ')}</p>
                   </div>
                 )}
               </>
@@ -125,7 +142,8 @@ export function Shipping({ d }: { d: Desktop }) {
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
               maxLength={160}
-              placeholder="예) 메모리 안정화 테스트 1시간 완료"
+              disabled={d.busy === 'copy' || d.busy === 'detect'}
+              placeholder="예) 저소음 설정 적용 · 모니터 144 Hz로 변경"
               rows={5}
               aria-invalid={!!error}
             />
@@ -138,7 +156,10 @@ export function Shipping({ d }: { d: Desktop }) {
                 {error}
               </p>
             )}
-            <p className="fine">이름, 연락처, PC 이름, 일련번호 등 개인 식별 정보를 적지 마세요.</p>
+            <p className="fine">
+              직접 작성한 내용은 자동 판정에 포함되지 않습니다. 이름, 연락처, PC 이름, 일련번호는 적지
+              마세요.
+            </p>
             <div className="copy-actions">
               <button
                 className="btn primary"

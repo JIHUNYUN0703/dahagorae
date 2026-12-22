@@ -2,14 +2,14 @@
 //! unsigned, so both filename and the published SHA-256 are pinned at build
 //! time. No resolver, custom JSON or IPC parameter can replace the download.
 use crate::{
-    installer::{LaunchError, Options, Setup},
+    installer::{self, LaunchError, Options, Setup},
     registry::{Registration, confirmed_registration},
     system::local_path,
     utilities::InstallerGuard,
 };
 use dahagorae_core::{
     catalog::{OFFICE_FILE, OFFICE_ID, OFFICE_VERSION},
-    utility::{Availability, InstallResult, State},
+    utility::{Availability, InstallResult, InstallerReceipt, State},
 };
 use reqwest::{Client, Url, redirect::Policy};
 use sha2::{Digest, Sha256};
@@ -27,7 +27,6 @@ use std::{
 use tokio::{
     io::{AsyncWriteExt, BufWriter},
     task::spawn_blocking,
-    time::timeout,
 };
 use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
@@ -134,8 +133,21 @@ pub(crate) async fn inspect() -> Availability {
 fn after_exit(code: u32, recheck: impl FnOnce() -> Availability) -> InstallResult {
     use InstallResult::*;
     let fresh = recheck();
-    if fresh.id != OFFICE_ID || matches!(fresh.state, State::Unknown | State::Unavailable) {
-        return Unconfirmed(LOOKUP_FAILED.into());
+    let unknown =
+        fresh.id != OFFICE_ID || matches!(fresh.state, State::Unknown | State::Unavailable);
+    let exit = format!("이음오피스 종료 코드 {code} (0x{code:08X})");
+    if !matches!(code, 0 | 3010) {
+        let hint =
+            installer::advice(code).unwrap_or("설치에 실패했습니다. 설치 창의 안내를 확인하세요.");
+        let failure = installer::failure(code, format!("{hint}\n{exit}"));
+        return if unknown && matches!(failure, Failed(_)) {
+            Unconfirmed(format!("{LOOKUP_FAILED}\n{exit}"))
+        } else {
+            failure
+        };
+    }
+    if unknown {
+        return installer::unverified(format!("{LOOKUP_FAILED}\n{exit}"), code == 3010);
     }
     if fresh.state == State::Installed
         && fresh
@@ -146,13 +158,11 @@ fn after_exit(code: u32, recheck: impl FnOnce() -> Availability) -> InstallResul
     {
         return Verified(fresh, code == 3010);
     }
-    if !matches!(code, 0 | 3010) {
-        return Failed(format!(
-            "이음오피스 설치가 취소되었거나 실패했습니다. 종료 코드 {code}"
-        ));
-    }
-    Unconfirmed(
-        "설치 창 종료 후 이음오피스의 등록 정보와 지정 버전 이상을 확인하지 못했습니다.".into(),
+    installer::unverified(
+        format!(
+            "설치 창 종료 후 이음오피스의 등록 정보와 지정 버전 이상을 확인하지 못했습니다.\n{exit}"
+        ),
+        code == 3010,
     )
 }
 
@@ -265,7 +275,12 @@ fn verified_file(path: &Path) -> Result<File, &'static str> {
 
 // Windows Attachment Services applies the local download policy before the
 // second hash check. Keep the installer's own UI and all OS warnings.
-fn run(dir: tempfile::TempDir, before: Availability, cancel: &AtomicBool) -> InstallResult {
+fn run(
+    dir: tempfile::TempDir,
+    before: Availability,
+    cancel: &AtomicBool,
+    receipt: &InstallerReceipt,
+) -> InstallResult {
     use InstallResult::*;
     let path = dir.path().join(OFFICE_FILE);
     let setup = match Setup::prepare(&path, &URL, Options::Interactive) {
@@ -289,9 +304,12 @@ fn run(dir: tempfile::TempDir, before: Availability, cancel: &AtomicBool) -> Ins
     if cancel.load(Ordering::Acquire) {
         return Cancelled;
     }
-    match setup.launch() {
+    match setup.launch(receipt) {
         Ok(code) => after_exit(code, local_status),
-        Err(LaunchError::Blocked(_)) => Failed(BLOCKED.into()),
+        Err(LaunchError::Blocked(code)) => {
+            let hint = installer::advice(code).unwrap_or(BLOCKED);
+            installer::failure(code, format!("{hint}\nWindows 오류 0x{code:08X}"))
+        }
         Err(LaunchError::Unknown) => Stop("설치 프로그램 종료를 확인할 수 없습니다.".into()),
     }
 }
@@ -310,14 +328,16 @@ pub(crate) async fn install(before: &Availability, cancel: Arc<AtomicBool>) -> I
         return Stop("다른 설치가 끝나지 않았습니다.".into());
     };
     let before = before.clone();
+    let stopped = cancel.clone();
+    let receipt = InstallerReceipt::default();
+    let exit = receipt.clone();
     let waiter = spawn_blocking(move || {
         let _guard = guard;
-        run(dir, before, &cancel)
+        run(dir, before, &stopped, &exit)
     });
-    match timeout(Duration::from_secs(1800), waiter).await {
-        Ok(Ok(result)) => result,
-        _ => Stop("이음오피스 설치 창의 진행 상태를 확인하세요. 남은 작업을 중단합니다.".into()),
-    }
+    InstallerGuard::wait(waiter, &cancel, receipt)
+        .await
+        .unwrap_or_else(InstallResult::from)
 }
 
 #[cfg(test)]
@@ -378,7 +398,7 @@ mod tests {
     }
     #[test]
     fn process_exit_always_rechecks_the_product_and_version() {
-        use InstallResult::*;
+        use dahagorae_core::utility::{InstallResult::*, Restart};
         let registered = |v: &str| {
             read_status(Ok(Some(Registration {
                 version: Some(v.into()),
@@ -408,15 +428,34 @@ mod tests {
                     ..registered("0.14.2")
                 },
             ] {
-                assert!(matches!(after_exit(code, || check), Unconfirmed(_)));
+                let result = after_exit(code, || check);
+                if code == 3010 {
+                    assert!(
+                        matches!(result, Reboot(Restart::PendingVerification, msg) if msg.contains("3010"))
+                    );
+                } else {
+                    assert!(matches!(result, Unconfirmed(msg) if msg.contains("종료 코드 0")));
+                }
             }
         }
-        for code in [0, 1, 3010] {
+        for code in [0, 1] {
             assert!(matches!(
                 after_exit(code, || read_status(Err("조회 실패"))),
                 Unconfirmed(_)
             ));
         }
+        assert!(
+            matches!(after_exit(3010, || read_status(Err("조회 실패"))), Reboot(Restart::PendingVerification, msg) if msg.contains("3010"))
+        );
+        assert!(
+            matches!(after_exit(1641, || registered("0.14.2")), Reboot(Restart::Initiated, msg) if msg.contains("1641"))
+        );
+        assert!(
+            matches!(after_exit(1602, || registered("0.14.2")), Dismissed(msg) if msg.contains("1602"))
+        );
+        assert!(
+            matches!(after_exit(1223, || read_status(Ok(None))), Denied(msg) if msg.contains("UAC"))
+        );
         assert!(matches!(after_exit(1, || read_status(Ok(None))), Failed(_)));
     }
     #[test]

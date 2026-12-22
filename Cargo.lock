@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "dahagorae"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "dahagorae-core",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "dahagorae-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "quick-xml",
  "regex",
@@ -4055,7 +4055,7 @@ dependencies = [
 
 [[package]]
 name = "win-adapter"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "dahagorae-core",
  "png",

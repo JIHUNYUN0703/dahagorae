@@ -214,10 +214,17 @@ fn setup_failures_keep_their_own_code_without_triggering_another_recovery() {
         matches!(run(Ok(1603)), InstallResult::Failed(msg) if msg.contains("1603") && msg.contains("0x00000643"))
     );
     assert!(
-        matches!(run(Err(LaunchError::Blocked(0x800704c7))), InstallResult::Failed(msg) if msg.contains("UAC") && msg.contains("0x800704C7"))
+        matches!(run(Err(LaunchError::Blocked(0x800704c7))), InstallResult::Denied(msg) if msg.contains("UAC") && msg.contains("0x800704C7"))
     );
     assert!(matches!(run(Ok(HASH_MISMATCH)), InstallResult::Failed(_)));
-    assert!(matches!(run(Ok(1641)), InstallResult::Stop(_)));
+    use dahagorae_core::utility::Restart;
+    assert!(
+        matches!(run(Ok(1641)), InstallResult::Reboot(Restart::Initiated, msg) if msg.contains("1641"))
+    );
+    assert!(
+        matches!(run(Ok(3010)), InstallResult::Reboot(Restart::PendingVerification, msg) if msg.contains("3010"))
+    );
+    assert!(matches!(run(Ok(1602)), InstallResult::Dismissed(msg) if msg.contains("1602")));
     assert!(matches!(
         run(Err(LaunchError::Unknown)),
         InstallResult::Stop(_)

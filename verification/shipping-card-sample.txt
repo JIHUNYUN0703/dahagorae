@@ -1,10 +1,22 @@
 【 🐋 다하고래 · PC 출고 카드 】
 
-CPU  AMD Ryzen 7 7800X3D · 물리 코어 8 · 논리 프로세서 16
-GPU  NVIDIA GeForce RTX 5070 Ti · 전용 VRAM 16 GB
-RAM  32 GB · 설정 속도 5600 MT/s / 5600 MT/s
-디스크  NVMe SSD · 1 TB · NVMe
-메인보드  B650M
-BIOS 버전  2.10
+감지 일시  2026-12-21 09:30:00 · 다하고래 v0.3.1 HF3
 
-자동 검수  정상 7 · 확인 권장 0 · 경고 0
+CPU  AMD Ryzen 7 7800X3D 8-Core Processor · 물리 코어 8개 · 논리 프로세서 16개
+GPU  NVIDIA GeForce RTX 4070 Ti SUPER · 전용 VRAM 16 GiB
+RAM  64 GiB · 설정 속도 5600 MHz (WMI) / 5600 MHz (WMI)
+물리 디스크  Samsung SSD 990 PRO 1TB · 1000.2 GB · 931.51 GiB · SSD
+메인보드  B650M GAMING X AX
+BIOS 버전  F31
+
+기본 설정 검수  정상 7 · 확인 권장 0 · 경고 0
+부품 정보 확인  경고 1건
+경고  설치 RAM 64 GiB / 모듈 합계 32 GiB — 용량 정보 불일치
+종합 결과  출고 전 확인 필요
+
+사용자 작성 · 벤치마크 / 세팅 메모
+출고 전 BIOS에서 슬롯별 용량 확인 예정
+모니터 144 Hz 설정
+
+Windows 기본 설정 및 부품 정보 기준
+온도·부하·하드웨어 안정성 테스트 미실시

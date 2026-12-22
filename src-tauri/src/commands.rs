@@ -55,7 +55,68 @@ struct Session {
     serial: u64,
     result: Option<Outcome>,
     availability: BTreeMap<String, Availability>,
-    queue: Option<Queue>,
+    queue: Option<QueueView>,
+}
+
+/// Send history only on bootstrap and command completion, never on every
+/// progress event. The archived batches are immutable and non-recursive.
+#[derive(Clone, Serialize)]
+pub struct QueueView {
+    #[serde(flatten)]
+    current: Queue,
+    history: Vec<Queue>,
+}
+
+impl Session {
+    fn latest_queue(&mut self) -> Option<&QueueView> {
+        let view = self.queue.as_mut()?;
+        // A detached worker publishes its exit before releasing the lock.
+        // Do not advance the revision during an active stream of progress.
+        if view.current.done == view.current.jobs.len() && !utilities::installer_running() {
+            view.current.collect_late_exits();
+        }
+        Some(view)
+    }
+
+    fn record_queue(&mut self, progress: &Queue) {
+        if self.queue.as_ref().is_some_and(|view| {
+            (view.current.batch_id, view.current.revision) >= (progress.batch_id, progress.revision)
+        }) {
+            return;
+        }
+        // A prior successful job in a retry may now have a fresher scan.
+        for item in progress
+            .jobs
+            .iter()
+            .filter(|j| j.attempt == progress.retries + 1)
+            .filter_map(|j| j.version.as_ref())
+        {
+            self.availability.insert(item.id.clone(), item.clone());
+        }
+        if let Some(view) = &mut self.queue {
+            let previous = std::mem::replace(&mut view.current, progress.clone());
+            if previous.batch_id != progress.batch_id {
+                view.history.push(previous);
+            }
+        } else {
+            self.queue = Some(QueueView {
+                current: progress.clone(),
+                history: Vec::new(),
+            });
+        }
+    }
+
+    fn record_scan(&mut self, item: &Availability, can_recheck: bool) {
+        self.availability.insert(item.id.clone(), item.clone());
+        if can_recheck && let Some(view) = &mut self.queue {
+            view.current.rechecked(item);
+        }
+    }
+
+    fn clear_inspection(&mut self) {
+        self.inspection = None;
+        self.driver_lookup = None;
+    }
 }
 
 struct Active {
@@ -135,7 +196,7 @@ pub struct Startup {
     catalog_warning: Option<&'static str>,
     inspection: Option<Inspection>,
     availability: Vec<Availability>,
-    queue: Option<Queue>,
+    queue: Option<QueueView>,
     result: Option<Outcome>,
     active: Option<&'static str>,
     elevated: bool,
@@ -143,14 +204,14 @@ pub struct Startup {
 }
 #[tauri::command]
 pub fn bootstrap(state: State<'_, Desktop>) -> Result<Startup> {
-    let data = state.lock()?;
+    let mut data = state.lock()?;
     Ok(Startup {
         catalog: state.catalog.to_vec(),
         driver_fallback: drivers::guide(None),
         catalog_warning: state.catalog_warning,
         inspection: data.inspection.clone(),
         availability: data.availability.values().cloned().collect(),
-        queue: data.queue.clone(),
+        queue: data.latest_queue().cloned(),
         result: data.result.clone(),
         active: data.active.as_ref().map(|a| a.task),
         elevated: elevated(),
@@ -161,12 +222,7 @@ pub fn bootstrap(state: State<'_, Desktop>) -> Result<Startup> {
 #[tauri::command]
 pub async fn detect_pc(app: AppHandle, state: State<'_, Desktop>) -> Result<Inspection> {
     let _guard = state.begin("detect")?;
-    {
-        let mut data = state.lock()?;
-        data.inspection = None;
-        data.driver_lookup = None;
-        data.snapshot = None;
-    }
+    state.lock()?.clear_inspection();
     let (report, drivers) = hardware::detect(|done, total, label| {
         let _ = app.emit_to(
             "main",
@@ -175,6 +231,9 @@ pub async fn detect_pc(app: AppHandle, state: State<'_, Desktop>) -> Result<Insp
         );
     })
     .await;
+    if !report.has_measurements() {
+        return Err("사양과 설정을 모두 조회하지 못했습니다. 잠시 후 다시 감지하세요.");
+    }
     let mut data = state.lock()?;
     data.serial += 1;
     let result = Inspection {
@@ -371,6 +430,9 @@ pub async fn scan_apps(
     let items = state.catalog.select(&ids)?;
     let _guard = state.begin("scan")?;
     let cancel = state.cancellation()?;
+    // A timed-out installer may finish while the scan is in progress.
+    // Only a scan which starts after its waiter exits can clear a lock.
+    let can_recheck = !utilities::installer_running();
     {
         let mut data = state.lock()?;
         for item in &items {
@@ -384,7 +446,7 @@ pub async fn scan_apps(
         cancel,
         |item, done, total| {
             if let Ok(mut data) = state.lock() {
-                data.availability.insert(item.id.clone(), item.clone());
+                data.record_scan(item, can_recheck);
             }
             let _ = app.emit_to(
                 "main",
@@ -418,8 +480,9 @@ pub async fn run_queue(
     mode: Mode,
     confirmed: bool,
     office_confirmed: Option<bool>,
-) -> Result<Queue> {
-    let mut queue = confirmed_queue(
+    retry_batch: Option<u64>,
+) -> Result<QueueView> {
+    let confirmed = confirmed_queue(
         &state.catalog,
         &ids,
         mode,
@@ -427,6 +490,15 @@ pub async fn run_queue(
         office_confirmed.unwrap_or(false),
     )?;
     let _guard = state.begin("queue")?;
+    if utilities::installer_running() {
+        return Err(
+            "이전 설치가 진행 중입니다. 설치 창을 확인하고 종료 후 전체 버전을 다시 조회하세요.",
+        );
+    }
+    let mut queue = confirmed.following(
+        state.lock()?.queue.as_mut().map(|view| &mut view.current),
+        retry_batch,
+    )?;
     let stop = state.cancellation()?;
     queue
         .run(
@@ -434,16 +506,13 @@ pub async fn run_queue(
             || stop.load(Ordering::Acquire),
             |progress| {
                 if let Ok(mut data) = state.lock() {
-                    for item in progress.jobs.iter().filter_map(|j| j.version.as_ref()) {
-                        data.availability.insert(item.id.clone(), item.clone());
-                    }
-                    data.queue = Some(progress.clone());
+                    data.record_queue(progress);
                 }
                 let _ = app.emit_to("main", "queue-progress", progress);
             },
         )
         .await;
-    Ok(queue)
+    state.lock()?.latest_queue().cloned().ok_or(ERROR)
 }
 #[tauri::command]
 pub fn cancel_work(state: State<'_, Desktop>) -> Result<()> {
@@ -460,12 +529,15 @@ pub fn cancel_work(state: State<'_, Desktop>) -> Result<()> {
 
 fn card(state: &Desktop, generation: u64, memo: &str) -> Result<Card> {
     let data = state.lock()?;
+    if data.active.as_ref().is_some_and(|a| a.task == "detect") {
+        return Err(LOCKED);
+    }
     let info = data
         .inspection
         .as_ref()
         .filter(|i| i.generation == generation)
         .ok_or("먼저 내 PC를 감지하세요.")?;
-    Card::create(&info.report, memo)
+    Card::at(&info.report, memo, &info.time)
 }
 #[tauri::command]
 pub fn shipping_card(state: State<'_, Desktop>, generation: u64, memo: String) -> Result<Card> {
@@ -486,6 +558,7 @@ pub async fn copy_card(
     memo: String,
     payload: CopyData,
 ) -> Result<()> {
+    let _guard = state.begin("copy")?;
     let card = card(&state, generation, &memo)?;
     let handle = window.hwnd().map_err(|_| ERROR)?.0 as isize;
     tauri::async_runtime::spawn_blocking(move || match payload {
@@ -575,6 +648,115 @@ mod tests {
                 confirmed_queue(&CATALOG, &["Nvidia.NvidiaApp".into()], mode, true, true).is_err()
             );
         }
+    }
+    #[test]
+    fn queue_views_keep_one_batch_per_run_and_never_roll_back_a_newer_scan() {
+        use dahagorae_core::utility::{Phase, State as VersionState};
+        let mut session = Session::default();
+        let first = "Git.Git";
+        let second = "Kakao.KakaoTalk";
+        let confirmed =
+            |ids: &[String]| confirmed_queue(&CATALOG, ids, Mode::Ensure, true, false).unwrap();
+        let mut original = confirmed(&[first.into(), second.into()]);
+        original.jobs[0].phase = Phase::Succeeded;
+        original.jobs[0].reboot = true;
+        original.reboot_required = true;
+        let mut scanned = Availability {
+            id: first.into(),
+            package: Some(first.into()),
+            installed: Some("1".into()),
+            latest: Some("1".into()),
+            state: VersionState::Current,
+            note: String::new(),
+        };
+        original.jobs[0].version = Some(scanned.clone());
+        original.jobs[1].phase = Phase::Failed;
+        original.done = 2;
+        session.record_queue(&original);
+        scanned.installed = Some("2".into());
+        scanned.latest = Some("2".into());
+        session.record_scan(&scanned, true);
+        let batch = original.batch_id;
+        let mut retry = confirmed(&[second.into()])
+            .following(Some(&mut original), Some(batch))
+            .unwrap();
+        session.record_queue(&retry);
+        assert!(session.queue.as_ref().unwrap().history.is_empty());
+        assert_eq!(session.availability[first].installed.as_deref(), Some("2"));
+        retry.jobs[1].phase = Phase::TimedOut;
+        retry.blocked_ids.insert(second.into());
+        retry.revision += 1;
+        retry.done = 2;
+        session.record_queue(&retry);
+        let next = confirmed(&[first.into()])
+            .following(Some(&mut retry), None)
+            .unwrap();
+        session.record_queue(&next);
+        session.record_queue(&original);
+        let view = serde_json::to_value(&session.queue).unwrap();
+        assert_eq!(view["batchId"], 2);
+        assert_eq!(view["rebootRequired"], true);
+        assert_eq!(view["blockedIds"], serde_json::json!([second]));
+        assert_eq!(view["history"].as_array().unwrap().len(), 1);
+        assert_eq!(view["history"][0]["retries"], 1);
+        assert_eq!(view["history"][0]["jobs"][1]["phase"], "timedOut");
+        assert!(view["history"][0].get("history").is_none());
+        assert!(view["history"][0].get("catalog").is_none());
+        assert_eq!(session.availability[first].installed.as_deref(), Some("2"));
+
+        scanned.id = second.into();
+        scanned.package = Some(second.into());
+        for finished in [false, true] {
+            session.record_scan(&scanned, finished);
+            let current = &session.queue.as_ref().unwrap().current;
+            assert_eq!(current.blocked_ids.contains(second), !finished);
+        }
+    }
+    #[tokio::test]
+    async fn reloading_the_queue_collects_late_reboot_once_without_replaying_the_timeout() {
+        use dahagorae_core::utility::{
+            Action, InstallProgress, InstallResult, InstallerReceipt, State as VersionState,
+            UtilityPort,
+        };
+
+        struct Slow(InstallerReceipt);
+        impl UtilityPort for Slow {
+            async fn inspect(&self, app: &App) -> Availability {
+                Availability {
+                    state: VersionState::Missing,
+                    ..Availability::unavailable(app, "모의 미설치")
+                }
+            }
+            async fn install(
+                &self,
+                _: &App,
+                _: Action,
+                _: &Availability,
+                _: &mut InstallProgress<'_>,
+            ) -> InstallResult {
+                InstallResult::TimedOut(self.0.clone())
+            }
+        }
+        let mut session = Session::default();
+        let port = Slow(InstallerReceipt::default());
+        let mut queue =
+            confirmed_queue(&CATALOG, &[OFFICE_ID.into()], Mode::Ensure, true, true).unwrap();
+        queue
+            .run(&port, || false, |status| session.record_queue(status))
+            .await;
+        assert!(!session.latest_queue().unwrap().current.reboot_required);
+        port.0.record(3010, true);
+        let snapshot = serde_json::to_value(session.latest_queue()).unwrap();
+        assert_eq!(snapshot["rebootRequired"], true);
+        assert_eq!(snapshot["blockedIds"], serde_json::json!([OFFICE_ID]));
+        assert_eq!(snapshot["jobs"][0]["phase"], "timedOut");
+        assert_eq!(snapshot["jobs"][0]["reboot"], true);
+        assert_eq!(snapshot["revision"], queue.revision + 1);
+        session.record_queue(&queue);
+        assert_eq!(
+            serde_json::to_value(session.latest_queue()).unwrap(),
+            snapshot
+        );
     }
     #[test]
     fn driver_targets_are_bound_to_the_visible_generation_and_index() {
@@ -668,11 +850,48 @@ mod tests {
         state.lock().unwrap().inspection = Some(Inspection {
             report: Report::build(&Inventory::default()),
             drivers: vec![drivers::guide(None)],
-            time: String::new(),
+            time: "20261221_094512".into(),
             generation: 2,
         });
         assert!(card(&state, 1, "").is_err());
-        assert!(card(&state, 2, "완료").is_ok());
+        assert_eq!(
+            card(&state, 2, "완료").unwrap().detected_at,
+            "2026-12-21 09:45:12"
+        );
         assert!(card(&state, 2, "PC 이름 TEST").is_err());
+        let guard = state.begin("copy").unwrap();
+        assert!(state.begin("detect").is_err());
+        drop(guard);
+        let _guard = state.begin("detect").unwrap();
+        assert!(card(&state, 2, "이전 카드").is_err());
+        assert!(state.begin("copy").is_err());
+    }
+    #[test]
+    fn detection_reset_preserves_finish_snapshot_for_preview() {
+        let mut session = Session::default();
+        let mut snapshot = Snapshot::default();
+        snapshot.0.insert("HideFileExt", Value::dword(1));
+        session.snapshot = Some(snapshot.clone());
+        session.inspection = Some(Inspection {
+            report: Report::build(&Inventory::default()),
+            drivers: vec![drivers::guide(None)],
+            time: String::new(),
+            generation: 1,
+        });
+        session.driver_lookup = Some(DriverLookup {
+            generation: 2,
+            drivers: vec![drivers::guide(None)],
+        });
+        session.clear_inspection();
+        assert!(session.inspection.is_none());
+        assert!(session.driver_lookup.is_none());
+        assert_eq!(session.snapshot.as_ref(), Some(&snapshot));
+        assert_eq!(
+            Plan::apply(session.snapshot.as_ref().unwrap(), &[Group::Extensions])
+                .unwrap()
+                .changes()
+                .len(),
+            1
+        );
     }
 }
