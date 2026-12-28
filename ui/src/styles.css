@@ -733,6 +733,9 @@ svg {
 .badge.unconfirmed,
 .state.update,
 .state.unknown,
+.state.unlinked,
+.badge.updateCheck,
+.badge.needsCheck,
 .expert-toggle .expert-updates {
   --signal: var(--amber);
   color: var(--amber-ink);
@@ -740,6 +743,7 @@ svg {
 }
 .badge.warning,
 .badge.failed,
+.badge.lookupError,
 .state.unavailable {
   --signal: var(--red);
   color: var(--red-ink);

@@ -24,7 +24,7 @@ fn installed(gib: u64) -> Reading {
 fn documentation_uses_the_real_export_and_shared_assessment() {
     let report = sample_report();
     let card = Card::at(&report, SAMPLE_MEMO, SAMPLE_TIME).unwrap();
-    assert_eq!(card.version, concat!(env!("CARGO_PKG_VERSION"), " HF3"));
+    assert_eq!(card.version, concat!(env!("CARGO_PKG_VERSION"), " HF4"));
     assert_eq!(card.assessment, report.assessment);
     let sample: serde_json::Value = serde_json::from_str(include_str!(
         "../../../verification/shipping-card-sample.json"
@@ -80,7 +80,7 @@ fn external_review() {
         assert!(text.contains("감지 일시  2026-12-21 09:01:02"));
         assert!(
             text.lines()
-                .any(|line| line.ends_with(" · 다하고래 v0.3.1 HF3"))
+                .any(|line| line.ends_with(" · 다하고래 v0.3.1 HF4"))
         );
         if scenario == "ram64" {
             assert_eq!(codes(&i), [RamCapacityMismatch]);
@@ -916,4 +916,303 @@ fn dual_gpu_names_can_omit_capacity_in_both_feeds() {
     }
     assert_eq!(cases, 128);
     assert!(failures.is_empty(), "{failures:?}");
+}
+
+fn native_gpu(name: &str, vendor: u32, integrated: bool, bytes: u64) -> Row {
+    Row::default()
+        .with("Name", name)
+        .with("VendorId", vendor)
+        .with("Flags", 0)
+        .with("Integrated", u8::from(integrated))
+        .with("DedicatedVideoMemory", bytes)
+}
+
+#[test]
+fn audit_mixed_vendors_ignore_intel_prefix_and_trademark_only_for_the_same_model() {
+    use dahagorae_core::{drivers::from_inventory, hardware::PartKind};
+    for (full, short, integrated) in [
+        ("Intel(R) UHD Graphics 770", "UHD Graphics 770", true),
+        ("Intel® Iris® Xe Graphics", "Iris(R) Xe Graphics", true),
+        (
+            "Intel(R) Arc(TM) A770 Graphics",
+            "Arc™ A770 Graphics",
+            false,
+        ),
+    ] {
+        let mut i = desktop();
+        i.set(
+            Dxgi,
+            Reading {
+                rows: vec![
+                    native_gpu(
+                        full,
+                        0x8086,
+                        integrated,
+                        if integrated { 0 } else { 16 << 30 },
+                    ),
+                    native_gpu("AMD Radeon(TM) RX 7800 XT", 0x1002, false, 16 << 30),
+                    native_gpu("NVIDIA® GeForce® RTX 3060", 0x10de, false, 12 << 30),
+                ],
+                issue: None,
+            },
+        );
+        let mut rows = ["GeForce RTX 3060", short, "Radeon RX 7800 XT"]
+            .map(|name| Row::default().with("Name", name));
+        for _ in 0..3 {
+            rows.rotate_left(1);
+            i.set(
+                Video,
+                Reading {
+                    rows: rows.to_vec(),
+                    issue: None,
+                },
+            );
+            let report = Report::build(&i);
+            assert_eq!(
+                report
+                    .parts
+                    .iter()
+                    .filter(|p| p.kind == PartKind::Gpu)
+                    .count(),
+                3,
+                "{full}"
+            );
+            assert_eq!(from_inventory(&i).len(), 3);
+            assert!(codes(&i).is_empty());
+        }
+        i.set(
+            Video,
+            Reading::one(Row::default().with("Name", "UHD Graphics 730")),
+        );
+        assert_eq!(from_inventory(&i).len(), 4);
+        i.set(Dxgi, Reading::one(native_gpu(full, 0x1002, false, 8 << 30)));
+        i.set(Video, Reading::one(Row::default().with("Name", short)));
+        assert_eq!(from_inventory(&i).len(), 2);
+    }
+}
+
+#[test]
+fn second_audit_dxgi_capacity_conflict_survives_an_unlabelled_or_absent_wmi_row() {
+    let mut failures = Vec::new();
+    for (label, measured) in [(3, 6u64), (6, 3u64)] {
+        let name = format!("GTX 1060 {label}GB");
+        let mut i = desktop();
+        i.set(
+            Dxgi,
+            Reading::one(native_gpu(&name, 0x10de, false, measured << 30)),
+        );
+        for video in [
+            Reading::one(Row::default().with("Name", "GTX 1060")),
+            Reading::failed("WMI offline"),
+        ] {
+            let absent = video.rows.is_empty();
+            i.set(Video, video);
+            let report = Report::build(&i);
+            let card = Card::at(&report, "", SAMPLE_TIME).unwrap();
+            assert_eq!(card.assessment, report.assessment);
+            let evidence = format!("DXGI {measured} GiB / DXGI 모델명 {label} GB");
+            if codes(&i) != [GpuMemoryLabelMismatch]
+                || report.assessment.level != Warning
+                || card.text().matches(&evidence).count() != 1
+            {
+                failures.push((name.clone(), measured, absent, codes(&i)));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "(model, GiB, no WMI, issues): {failures:?}"
+    );
+}
+
+#[test]
+fn second_audit_dxgi_conflict_is_not_duplicated_or_inferred_from_weak_evidence() {
+    let mut i = desktop();
+    let name = "NVIDIA GeForce GTX 1060 3 GB";
+    i.set(Dxgi, Reading::one(native_gpu(name, 0x10de, false, 6 << 30)));
+    for wmi in ["GTX 1060 3GB", "GTX 1060 6GB"] {
+        i.set(Video, Reading::one(Row::default().with("Name", wmi)));
+        assert_eq!(codes(&i), [GpuMemoryLabelMismatch]);
+    }
+    i.set(Video, Reading::failed("no secondary data"));
+    for row in [
+        native_gpu(name, 0x10de, false, 3 << 30),
+        native_gpu(name, 0x10de, false, (6 << 30) - 1),
+        native_gpu(name, 0x10de, true, 6 << 30),
+        native_gpu(name, 0x1002, false, 6 << 30),
+        native_gpu("GTX 1070 3GB", 0x10de, false, 6 << 30),
+        Row::default()
+            .with("Name", name)
+            .with("VendorId", 0x10de)
+            .with("Flags", 0)
+            .with("DedicatedVideoMemory", 6u64 << 30),
+    ] {
+        i.set(Dxgi, Reading::one(row));
+        assert!(!codes(&i).contains(&GpuMemoryLabelMismatch));
+    }
+}
+
+#[test]
+fn audit_gtx_1060_measured_dedicated_memory_conflicts_with_wmi_label() {
+    for (measured, label) in [(6u64, 3), (3, 6)] {
+        let mut i = desktop();
+        for suffix in [String::new(), format!(" {label}GB")] {
+            i.set(
+                Dxgi,
+                Reading::one(native_gpu(
+                    &format!("NVIDIA GeForce GTX 1060{suffix}"),
+                    0x10de,
+                    false,
+                    measured << 30,
+                )),
+            );
+            i.set(
+                Video,
+                Reading::one(Row::default().with("Name", format!("GTX 1060 {label} GB"))),
+            );
+            let report = Report::build(&i);
+            assert_eq!(codes(&i), [GpuMemoryLabelMismatch]);
+            assert_eq!(report.assessment.level, Warning);
+            let card = Card::at(&report, "", SAMPLE_TIME).unwrap();
+            assert_eq!(card.assessment, report.assessment);
+            assert!(
+                card.text()
+                    .contains(&format!("DXGI {measured} GiB / WMI {label} GB"))
+            );
+        }
+    }
+}
+
+#[test]
+fn audit_gtx_1060_measurement_does_not_invent_capacity_or_merge_duplicate_boards() {
+    use dahagorae_core::drivers::from_inventory;
+    let mut i = desktop();
+    i.set(
+        OperatingSystem,
+        Reading::one(
+            Row::default()
+                .with("Caption", "Microsoft Windows 11 Pro")
+                .with("Version", "10.0.26100")
+                .with("BuildNumber", 26100)
+                .with("ProductType", 1)
+                .with("PCSystemType", 1)
+                .with("NativeX64", 1)
+                .with("OSArchitecture", "64비트"),
+        ),
+    );
+    let name = "NVIDIA GeForce GTX 1060";
+    let controller = Row::default().with("Name", "GTX 1060 3GB");
+    i.set(Video, Reading::one(controller.clone()));
+    for (bytes, shared) in [
+        (0, false),
+        (u32::MAX as u64, false),
+        (3 << 30, false),
+        (5 << 30, false),
+        (6 << 30, true),
+    ] {
+        i.set(Dxgi, Reading::one(native_gpu(name, 0x10de, shared, bytes)));
+        assert!(!codes(&i).contains(&GpuMemoryLabelMismatch));
+    }
+    let six = native_gpu(name, 0x10de, false, 6 << 30);
+    i.set(Dxgi, Reading::one(native_gpu(name, 0x10de, false, 3 << 30)));
+    assert!(from_inventory(&i)[0].target.is_some());
+    i.set(
+        Dxgi,
+        Reading {
+            rows: vec![six; 2],
+            issue: None,
+        },
+    );
+    i.set(
+        Video,
+        Reading {
+            rows: vec![controller, Row::default().with("Name", "GTX 1060 6GB")],
+            issue: None,
+        },
+    );
+    let guides = from_inventory(&i);
+    assert_eq!(guides.len(), 2);
+    assert!(guides.iter().all(|g| g.target.is_none()));
+    assert_eq!(codes(&i), [GpuMemoryLabelMismatch]);
+}
+
+#[test]
+fn audit_disk_inventory_is_independent_of_drive_letters_and_unknown_bus_media() {
+    use dahagorae_core::hardware::PartKind;
+    let mut i = desktop();
+    // SATA HDD, NVMe SSD, removable USB disk. Only the projected fields exist in the app.
+    let disks = [("Drive A", 3), ("Drive B", 4), ("Drive C", 0)].map(|(model, media)| {
+        Row::default()
+            .with("Model", model)
+            .with("Size", 512_000_000_000u64)
+            .with("MediaType", media)
+    });
+    i.set(
+        Storage,
+        Reading {
+            rows: disks.to_vec(),
+            issue: None,
+        },
+    );
+    i.set(
+        Drives,
+        Reading {
+            rows: disks.into_iter().rev().collect(),
+            issue: None,
+        },
+    );
+    assert_eq!(i.get(Space).rows.len(), 1);
+    let report = Report::build(&i);
+    let parts: Vec<_> = report
+        .parts
+        .iter()
+        .filter(|p| p.kind == PartKind::Disk)
+        .collect();
+    assert_eq!(parts.len(), 3);
+    assert_eq!(
+        parts
+            .iter()
+            .map(|p| p.facts[2].value.as_deref())
+            .collect::<Vec<_>>(),
+        [Some("HDD"), Some("SSD"), None]
+    );
+    assert_eq!(codes(&i), [DiskDetails]);
+    let text = Card::at(&report, "", SAMPLE_TIME).unwrap().text();
+    for bus in ["SATA", "NVMe", "USB"] {
+        assert!(!text.contains(bus));
+    }
+    i.set(Storage, Reading::failed("WMI provider offline"));
+    assert_eq!(codes(&i), [DiskDetails; 3]);
+    assert_ne!(Report::build(&i).assessment.level, Good);
+}
+
+#[test]
+fn audit_cpu_and_mixed_modules_do_not_infer_undetected_slot_or_channel_data() {
+    let mut i = desktop();
+    assert!(Report::build(&i).profile.ryzen);
+    i.set(
+        Cpu,
+        Reading::one(
+            Row::default()
+                .with("Name", "12th Gen Intel(R) Core(TM) i7-12700")
+                .with("NumberOfCores", 12)
+                .with("NumberOfLogicalProcessors", 20),
+        ),
+    );
+    let mut ram = modules(2);
+    ram.rows[0].set("Capacity", 8u64 << 30);
+    i.set(Modules, ram.clone());
+    i.set(Installed, installed(24));
+    let report = Report::build(&i);
+    assert!(!report.profile.ryzen);
+    assert_eq!(report.checks[1].level, Review);
+    assert!(codes(&i).is_empty());
+    let text = Card::at(&report, "", SAMPLE_TIME).unwrap().text();
+    assert!(text.contains("용량 불일치"));
+    assert!(!text.contains("듀얼채널") && !text.contains("DIMM"));
+    ram.issue = Some("WMI partial");
+    i.set(Modules, ram);
+    i.set(Installed, installed(32));
+    assert_eq!(codes(&i), [RamModulesPartial]);
+    assert_eq!(Report::build(&i).checks[1].level, Unknown);
 }

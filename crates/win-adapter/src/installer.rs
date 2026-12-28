@@ -1,6 +1,9 @@
 //! Apply Windows attachment policy before the caller's final integrity check.
 //! Keep the session on one COM thread through the shell launch and process wait.
-use crate::system::{pc, system_dir, wide};
+use crate::{
+    recovery::Ticket,
+    system::{pc, system_dir, wide},
+};
 use dahagorae_core::utility::{InstallResult, InstallerReceipt, Restart};
 use std::{marker::PhantomData, path::Path};
 use windows::{
@@ -11,7 +14,7 @@ use windows::{
                 CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
                 CoUninitialize,
             },
-            Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject},
+            Threading::{GetExitCodeProcess, GetProcessId, INFINITE, WaitForSingleObject},
         },
         UI::{
             Shell::{
@@ -65,10 +68,11 @@ pub(crate) const PENDING_RESTART: u32 = 0x8a150109;
 
 /// Called in the process waiter, before it can release the installer lock.
 /// A late return must survive even when its join handle was detached.
-pub(crate) fn record_exit(receipt: &InstallerReceipt, code: u32) {
+pub(crate) fn record_exit(receipt: &InstallerReceipt, code: u32) -> bool {
     let reboot = matches!(code, 3010 | PENDING_RESTART)
         || matches!(classify(code), Some((Cause::Restart(_), _)));
     receipt.record(code, reboot);
+    reboot
 }
 
 pub(crate) fn failure(code: u32, message: String) -> InstallResult {
@@ -96,6 +100,7 @@ pub(crate) enum Options {
 #[derive(Debug)]
 pub(crate) enum LaunchError {
     Blocked(u32),
+    Protection(&'static str),
     Unknown,
 }
 
@@ -161,7 +166,11 @@ impl Setup {
 
     // The installer manifest decides whether UAC is required. Never suppress
     // shell security prompts or pass an IPC-supplied verb or command line.
-    pub(crate) fn launch(&self, receipt: &InstallerReceipt) -> Result<u32, LaunchError> {
+    pub(crate) fn launch(
+        &self,
+        receipt: &InstallerReceipt,
+        ticket: &Ticket,
+    ) -> Result<u32, LaunchError> {
         let mut info = self.info();
         unsafe { ShellExecuteExW(&mut info) }
             .map_err(|e| LaunchError::Blocked(e.code().0 as u32))?;
@@ -169,6 +178,7 @@ impl Setup {
         if process.is_invalid() {
             return Err(LaunchError::Unknown);
         }
+        ticket.started(unsafe { GetProcessId(process) });
         let mut code = 0;
         let finished = unsafe {
             let ok = WaitForSingleObject(process, INFINITE) == WAIT_OBJECT_0
@@ -179,7 +189,7 @@ impl Setup {
         if !finished {
             return Err(LaunchError::Unknown);
         }
-        record_exit(receipt, code);
+        ticket.exited(record_exit(receipt, code));
         Ok(code)
     }
 

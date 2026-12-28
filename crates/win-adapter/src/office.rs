@@ -119,7 +119,7 @@ fn read_status(result: Result<Option<Registration>, &'static str>) -> Availabili
     }
 }
 
-fn local_status() -> Availability {
+pub(crate) fn local_status() -> Availability {
     read_status(confirmed_registration(matches_name))
 }
 pub(crate) async fn inspect() -> Availability {
@@ -280,6 +280,7 @@ fn run(
     before: Availability,
     cancel: &AtomicBool,
     receipt: &InstallerReceipt,
+    ticket: &crate::recovery::Ticket,
 ) -> InstallResult {
     use InstallResult::*;
     let path = dir.path().join(OFFICE_FILE);
@@ -304,8 +305,9 @@ fn run(
     if cancel.load(Ordering::Acquire) {
         return Cancelled;
     }
-    match setup.launch(receipt) {
+    match setup.launch(receipt, ticket) {
         Ok(code) => after_exit(code, local_status),
+        Err(LaunchError::Protection(reason)) => Protected(reason.into()),
         Err(LaunchError::Blocked(code)) => {
             let hint = installer::advice(code).unwrap_or(BLOCKED);
             installer::failure(code, format!("{hint}\nWindows 오류 0x{code:08X}"))
@@ -314,7 +316,11 @@ fn run(
     }
 }
 
-pub(crate) async fn install(before: &Availability, cancel: Arc<AtomicBool>) -> InstallResult {
+pub(crate) async fn install(
+    before: &Availability,
+    cancel: Arc<AtomicBool>,
+    ticket: crate::recovery::Ticket,
+) -> InstallResult {
     use InstallResult::*;
     if cancel.load(Ordering::Acquire) {
         return Cancelled;
@@ -333,7 +339,7 @@ pub(crate) async fn install(before: &Availability, cancel: Arc<AtomicBool>) -> I
     let exit = receipt.clone();
     let waiter = spawn_blocking(move || {
         let _guard = guard;
-        run(dir, before, &stopped, &exit)
+        run(dir, before, &stopped, &exit, &ticket)
     });
     InstallerGuard::wait(waiter, &cancel, receipt)
         .await
@@ -483,8 +489,10 @@ mod tests {
     }
     #[tokio::test]
     async fn pre_cancel_does_not_fetch_or_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        let ticket = crate::recovery::test_ticket(dir.path(), &status(None));
         assert!(matches!(
-            install(&status(None), Arc::new(AtomicBool::new(true))).await,
+            install(&status(None), Arc::new(AtomicBool::new(true)), ticket).await,
             InstallResult::Cancelled
         ));
     }

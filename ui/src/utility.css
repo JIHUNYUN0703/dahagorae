@@ -556,6 +556,28 @@ select option {
   margin-bottom: 9px;
   font-size: 13px;
 }
+.install-recovery {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.install-recovery > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.install-recovery .text-action {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.versions .state.unlinked,
+.badge.updateCheck {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.4;
+}
 .section-label h3,
 .expert-toggle {
   font-size: 14px;

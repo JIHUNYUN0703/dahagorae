@@ -3,6 +3,7 @@ import { Download, ExternalLink, FolderOpen, ListRestart } from 'lucide-react'
 import type { Desktop } from './controller'
 import {
   byId,
+  needsReview,
   officialDownload,
   phaseLabel,
   sourceLabel,
@@ -35,7 +36,7 @@ function JobMessage({
 }) {
   const site =
     canRecover &&
-    entry.phase === 'failed' &&
+    ['failed', 'lookupError', 'needsCheck', 'updateCheck'].includes(entry.phase) &&
     (entry.id === whaleId || entry.manualDownload) &&
     officialDownload(entry.id)
   return (
@@ -46,7 +47,9 @@ function JobMessage({
           <button className="text-action" title={site.host} onClick={() => openTool(site.tool)}>
             {site.label} <ExternalLink size={13} aria-hidden />
           </button>
-          직접 설치한 뒤 ‘전체 버전 확인’을 눌러 주세요.
+          {entry.phase === 'failed'
+            ? '직접 설치한 뒤 ‘전체 버전 확인’을 눌러 주세요.'
+            : '앱 자체 업데이트를 확인한 뒤 ‘전체 버전 확인’을 눌러 주세요.'}
         </span>
       )}
     </span>
@@ -73,7 +76,7 @@ export function BatchConfirm({
   const office = apps.find((a) => a.source === 'ieumOffice')
   const portable = apps.some((a) => a.source === 'direct')
   const winget = apps.some((a) => a.source === 'winget')
-  const bandisoft = apps.some((a) => a.id === 'Bandisoft.BandiView' || a.id === 'Bandisoft.Bandizip')
+  const bandizip = apps.some((a) => a.id === 'Bandisoft.Bandizip')
   return (
     <Modal
       wide
@@ -96,7 +99,7 @@ export function BatchConfirm({
       }
     >
       <p className="dialog-copy">
-        {retry && '이전 작업에서 실패했거나 권한이 거부된 앱만 재시도합니다. '}
+        {retry && '이전 작업에서 설치 실패, 조회 오류 또는 권한 거부가 발생한 앱만 재시도합니다. '}
         실행 직전에 설치 상태를 다시 확인합니다.{' '}
         {mode === 'updates' ? '설치된 앱만 업데이트합니다.' : '설치가 필요 없는 앱은 건너뜁니다.'}
       </p>
@@ -114,7 +117,7 @@ export function BatchConfirm({
                 </small>
               </div>
               <UtilityTerms app={app} openTool={d.openTool} />
-              {['unknown', 'unavailable'].includes(d.versions[app.id]?.state ?? '') && (
+              {needsReview(d.versions[app.id]) && (
                 <small className="issue-note">{d.versions[app.id]?.note}</small>
               )}
             </div>
@@ -145,11 +148,10 @@ export function BatchConfirm({
           업데이트합니다. 앱에 따라 관리자 승인이나 추가 입력이 필요할 수 있습니다.
         </p>
       )}
-      {bandisoft && (
+      {bandizip && (
         <p className="fine">
-          반디뷰·반디집은 WinGet 해시가 일치하지 않을 때만 공식 파일을 새로 받습니다. Windows에서
-          반디소프트 서명과 제품·버전을 확인한 뒤 자동 설치를 계속합니다. 관리자 승인이 필요할 수
-          있습니다.
+          반디집은 WinGet 해시가 일치하지 않을 때만 공식 파일을 새로 받습니다. Windows에서 반디소프트
+          서명과 제품·버전을 확인한 뒤 자동 설치를 계속합니다. 관리자 승인이 필요할 수 있습니다.
         </p>
       )}
       {portable && (
@@ -172,11 +174,13 @@ export function BatchConfirm({
 export function QueueDrawer({
   d,
   queue: current,
+  blocked,
   close,
   retry,
 }: {
   d: Desktop
   queue: Queue
+  blocked: ReadonlySet<string>
   close: () => void
   retry: (batch: Batch) => void
 }) {
@@ -198,6 +202,11 @@ export function QueueDrawer({
   const retryable = retryBatch ? current.jobs.filter(isRetryableJob) : []
   const retryFailed = retryable.some((job) => job.phase === 'failed')
   const retryDenied = retryable.some((job) => job.phase === 'denied')
+  const retryLabels = [
+    retryFailed && '실패',
+    retryDenied && '권한 거부',
+    retryable.some((j) => j.phase === 'lookupError') && '조회 오류',
+  ].filter(Boolean)
   const notice = !previous && !running && resultNotice(current, items)
   const counts = queue.jobs.reduce<Record<string, number>>((acc, j) => {
     const key = alreadyInstalled(j) ? 'already' : j.phase
@@ -230,10 +239,13 @@ export function QueueDrawer({
             </button>
           )}
           {retryBatch && (
-            <button className="btn" disabled={!!d.busy} onClick={() => retry(retryBatch)}>
+            <button
+              className="btn"
+              disabled={!!d.busy || retryBatch.ids.some((id) => blocked.has(id))}
+              onClick={() => retry(retryBatch)}
+            >
               <ListRestart size={16} />
-              {retryDenied ? (retryFailed ? '실패·권한 거부' : '권한 거부') : '실패'}{' '}
-              {retryBatch.ids.length}개 재시도
+              {retryLabels.join('·')} {retryBatch.ids.length}개 재시도
             </button>
           )}
           <button className="btn primary" onClick={close}>
@@ -254,7 +266,7 @@ export function QueueDrawer({
               return [String(q.batchId), `${when} #${q.batchId} · ${items[q.jobs[0].id].name}${more}`]
             })}
           />
-          <span>앱을 닫으면 작업 내역이 지워집니다.</span>
+          <span>앱을 닫으면 상세 내역은 지워지고 설치 보류·재부팅 기록은 남습니다.</span>
         </div>
       )}
       <div className="job-summary">
@@ -263,6 +275,9 @@ export function QueueDrawer({
         </strong>
         <span>
           완료 {counts.succeeded ?? 0} · 실패 {counts.failed ?? 0}
+          {!!counts.updateCheck && ` · 설치됨 · 업데이트 확인 필요 ${counts.updateCheck}`}
+          {!!counts.needsCheck && ` · 설치 확인 필요 ${counts.needsCheck}`}
+          {!!counts.lookupError && ` · 조회 오류 ${counts.lookupError}`}
           {!!counts.already && ` · 이미 설치됨 ${counts.already}`}
           {!!counts.skipped && ` · 건너뜀 ${counts.skipped}`}
           {!!counts.denied && ` · 권한 거부 ${counts.denied}`}
@@ -277,8 +292,8 @@ export function QueueDrawer({
       {notice && <p className="catalog-warning">{notice}</p>}
       {!previous && pendingTimeout(current) && (
         <p className="fine">
-          앱을 닫아도 설치는 계속될 수 있습니다. 다시 실행하면 설치 보류 기록이 사라지므로 먼저 설치 창과
-          버전을 확인하세요.
+          앱을 닫아도 설치는 계속될 수 있습니다. 다시 실행해도 보류 기록이 유지됩니다. 설치 창이 닫힌 뒤
+          설치 상태를 다시 확인하세요.
         </p>
       )}
       {(reboot || (!previous && current.rebootRequired)) && (
@@ -341,7 +356,7 @@ export function QueueDrawer({
                 {job.attempt > 1 && <small className="attempt-count">재시도 {job.attempt - 1}회</small>}
                 <small>
                   <JobMessage entry={job} canRecover={!previous && !running} openTool={d.openTool} />
-                  {job.version?.installed && ['succeeded', 'skipped'].includes(job.phase)
+                  {job.version?.installed && ['succeeded', 'skipped', 'updateCheck'].includes(job.phase)
                     ? ' · ' + job.version.installed
                     : ''}
                 </small>

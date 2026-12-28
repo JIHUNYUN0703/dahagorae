@@ -117,8 +117,8 @@ it.each([
     .map((t) => t.value)
     .join('')
     .replaceAll(/\s/g, '')
-  expect(data.version).toBe('0.3.1 HF3')
-  expect(all).toContain('다하고래v0.3.1HF3')
+  expect(data.version).toBe('0.3.1 HF4')
+  expect(all).toContain('다하고래v0.3.1HF4')
   for (const expected of [
     ...data.lines.flatMap((l) => (l.detail ? [l.title, l.value, l.detail] : [l.title, l.value])),
     ...data.assessment.summary.map((c) => c.label + ' ' + c.count),

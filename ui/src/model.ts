@@ -8,15 +8,7 @@ export type Work = 'detect' | 'drivers' | 'scan' | 'queue' | 'read' | 'finish' |
 export type Level = 'good' | 'review' | 'warning' | 'info' | 'unknown'
 export type PartKind = 'cpu' | 'gpu' | 'ram' | 'disk' | 'board'
 export type Tool =
-  | 'devices'
-  | 'display'
-  | 'disk'
-  | 'tools'
-  | 'appInstaller'
-  | 'ieumOffice'
-  | 'whale'
-  | 'bandiView'
-  | 'bandizip'
+  'devices' | 'display' | 'disk' | 'tools' | 'appInstaller' | 'ieumOffice' | 'whale' | 'bandizip'
 export type ToolTarget = Tool | { terms: string }
 export type Fact = { label: string; value: string | null; bytes: string | null; source: string }
 export type Part = {
@@ -95,12 +87,24 @@ export type App = {
 export type Availability = {
   id: string
   package?: string
-  state: 'missing' | 'current' | 'installed' | 'update' | 'unknown' | 'unavailable'
+  state: 'missing' | 'current' | 'installed' | 'update' | 'unlinked' | 'unknown' | 'unavailable'
   installed: string | null
   latest: string | null
   note: string
 }
 export type Versions = Record<string, Availability | undefined>
+export type InstallRecovery = {
+  items: {
+    id: string
+    running: boolean
+    reboot: boolean
+    exitUnconfirmed: boolean
+    installed: string | null
+    releaseToken: string | null
+  }[]
+  error: string | null
+  resetToken: string | null
+}
 export type ScanProgress = { done: number; total: number; item: Availability }
 export type Mode = 'ensure' | 'updates'
 export type Phase =
@@ -110,6 +114,9 @@ export type Phase =
   | 'updating'
   | 'succeeded'
   | 'skipped'
+  | 'updateCheck'
+  | 'needsCheck'
+  | 'lookupError'
   | 'failed'
   | 'cancelled'
   | 'unconfirmed'
@@ -184,6 +191,7 @@ export type Startup = {
   inspection: Inspection | null
   availability: Availability[]
   queue: Queue | null
+  recovery?: InstallRecovery
   result: Outcome | null
   active: Work | null
   elevated: boolean
@@ -204,6 +212,9 @@ export const phaseLabel: Record<Phase, string> = {
   updating: '업데이트 중',
   succeeded: '완료',
   skipped: '건너뜀',
+  updateCheck: '설치됨 · 업데이트 확인 필요',
+  needsCheck: '확인 필요',
+  lookupError: '조회 오류',
   failed: '실패',
   cancelled: '취소',
   unconfirmed: '확인 필요',
@@ -220,9 +231,13 @@ export const statusLabel: Record<Availability['state'], string> = {
   missing: '미설치',
   current: '최신',
   installed: '설치됨',
+  unlinked: '설치됨 · 업데이트 확인 필요',
   update: '업데이트',
   unknown: '확인 필요',
-  unavailable: '조회 실패',
+  unavailable: '조회 오류',
+}
+export function needsReview(status?: Availability) {
+  return status?.state === 'unlinked' || status?.state === 'unknown' || status?.state === 'unavailable'
 }
 export const toolLabel: Record<Tool, string> = {
   devices: '장치 관리자',
@@ -232,7 +247,6 @@ export const toolLabel: Record<Tool, string> = {
   appInstaller: '앱 설치 관리자',
   ieumOffice: '이음오피스 공식 사이트',
   whale: '네이버 웨일 공식 다운로드',
-  bandiView: '반디뷰 공식 다운로드',
   bandizip: '반디집 공식 다운로드',
 }
 
@@ -240,8 +254,6 @@ export function officialDownload(id: string) {
   switch (id) {
     case whaleId:
       return { tool: 'whale', label: '웨일 공식 다운로드', host: 'whale.naver.com' } as const
-    case 'Bandisoft.BandiView':
-      return { tool: 'bandiView', label: toolLabel.bandiView, host: 'kr.bandisoft.com' } as const
     case 'Bandisoft.Bandizip':
       return { tool: 'bandizip', label: toolLabel.bandizip, host: 'kr.bandisoft.com' } as const
   }
@@ -304,8 +316,8 @@ export function filterApps(
             : filter === 'actionable'
               ? state === 'missing' || state === 'update'
               : filter === 'issues'
-                ? state === 'unavailable' || state === 'unknown'
-                : state === filter))
+                ? needsReview(versions[item.id])
+                : state === filter || (filter === 'installed' && state === 'unlinked')))
     )
   })
 }

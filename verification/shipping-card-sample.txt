@@ -1,6 +1,6 @@
 【 🐋 다하고래 · PC 출고 카드 】
 
-감지 일시  2026-12-21 09:30:00 · 다하고래 v0.3.1 HF3
+감지 일시  2026-12-21 09:30:00 · 다하고래 v0.3.1 HF4
 
 CPU  AMD Ryzen 7 7800X3D 8-Core Processor · 물리 코어 8개 · 논리 프로세서 16개
 GPU  NVIDIA GeForce RTX 4070 Ti SUPER · 전용 VRAM 16 GiB

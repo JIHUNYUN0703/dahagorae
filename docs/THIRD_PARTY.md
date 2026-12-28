@@ -1,17 +1,17 @@
 # 다하고래와 외부 프로그램의 라이선스
 
-**다하고래 v0.3.1 HF3 · Windows x64 · 2026-12-21 확인**
+**다하고래 v0.3.1 HF4 · Windows x64 · 약관 확인 2026-12-21 · 내장 목록 갱신 2026-12-28**
 
 다하고래는 개인 개발자가 무료로 공개하는 범용 Windows 유틸리티입니다. [다하고래의 MIT 라이선스](../LICENSE)는 다하고래 소스에 적용됩니다. 외부 앱의 약관, 상표권, 설치 권한과 재배포 조건은 각 제작자가 정합니다. 이 문서는 제품 선택을 돕는 검토 기록이며 특정 사용·납품의 적법성을 보장하지 않습니다.
 
 ## 실제 동작과 권한의 구분
 
-- **내장 목록 16종** · [카탈로그](../crates/core/src/catalog.rs)에서 HWiNFO 한 자리만 HWMonitor Free로 바꿨습니다. 기본 필수 6종, PC 점검 5종, 개별 선택 5종입니다. 기존 15종의 배포처, 프리셋, 설치·업데이트·재시도 동작과 사용자 추가 목록을 유지합니다. 교체는 다하고래의 제품 선택이며 설치된 HWiNFO를 삭제하지 않습니다.
+- **내장 목록 15종** · [카탈로그](../crates/core/src/catalog.rs)는 기본 필수 5종, PC 점검 5종, 개별 선택 5종으로 구성됩니다. HWiNFO는 HWMonitor Free로 교체했고 별도 이미지 뷰어는 포함하지 않습니다. 이미 설치된 앱과 기본 이미지 앱 설정은 변경하지 않습니다.
 - **안내와 동의** · 앱 정보의 **외부 프로그램 이용 조건**과 작업 확인창에 [요약과 공식 링크](../assets/utility-terms.json)를 표시합니다. 링크는 누를 때만 열리고, 링크를 열어도 동의나 작업 시작이 이루어지지 않습니다. 기존의 선택 앱·WinGet 원본 동의와 이음오피스의 별도 동의를 그대로 사용합니다. 조건이 맞지 않거나 대신 동의할 권한이 없으면 해당 앱을 선택하지 마세요. 안내를 이유로 실행을 차단하거나 수동 전용으로 바꾸지 않습니다.
-- **실제 설치 경로** · 설치 파일을 다하고래 EXE에 넣지 않습니다. 13종은 각 단말에서 WinGet으로, 이음오피스는 지정한 공식 릴리스에서, 포터블 2종은 Microsoft에서 받습니다. 단말에서 공식 파일을 직접 받는 행위, 매장 내부 사용, 고객에게 설치한 PC를 전달하는 행위, USB·복제 이미지·설치 파일을 재배포하는 행위는 권한을 따로 확인해야 합니다.
+- **실제 설치 경로** · 설치 파일을 다하고래 EXE에 넣지 않습니다. 12종은 각 단말에서 WinGet으로, 이음오피스는 지정한 공식 릴리스에서, 포터블 2종은 Microsoft에서 받습니다. 단말에서 공식 파일을 직접 받는 행위, 매장 내부 사용, 고객에게 설치한 PC를 전달하는 행위, USB·복제 이미지·설치 파일을 재배포하는 행위는 권한을 따로 확인해야 합니다.
 - **판단 기준** · 제3자의 약관상 명시적인 제한과 제작자가 답하지 않은 사항을 구분했습니다. ‘미확인’은 허가나 금지로 단정할 근거가 부족하다는 뜻입니다. 아래 권리 표에서 ‘조건부’는 고지·소스·계약 등 제품별 의무를 뜻하며 앱 내부의 작동 제한을 뜻하지 않습니다.
 
-## 16종과 기존 HWiNFO의 사용 조건
+## 내장 15종의 사용 조건
 
 모든 행의 확인일은 2026-12-21입니다. 버전은 로컬 Microsoft WinGet 원본 색인 `2026.1220.247.24`의 당시 비교값 또는 지정판입니다. 실제 설치 상태나 앞으로 받을 버전을 보증하지 않습니다. 포터블 2종의 버전은 색인 참고값이며 앱은 받은 파일의 서명과 버전을 따로 확인합니다. 공식 EULA·LICENSE·고지의 원문을 우선했고 제품 페이지와 담당자 답변은 별도로 표시합니다.
 
@@ -19,7 +19,6 @@
 | --- | --- | --- | --- | --- |
 | [반디집 Standard 8.02](https://kr.bandisoft.com/bandizip/eula/eula.kr.pdf) · 독점 무료판 | 가능 | [기업 사용 가능](https://kr.bandisoft.com/bandizip/help/license-policy/) | OEM 권한 미확인 | 제1조 ⑷, 제2조 ⑶⑷. 임의 복제·배포 및 변경 배포에는 서면 승인 필요 |
 | [카카오톡 26.11.0.5380](https://www.kakao.com/policy/terms?lang=ko&type=ts) · 통합서비스 약관 | 개인 사용 | 사용권은 개인에게 부여, 업무 대행 범위 미확인 | 양도 불가, 제공 권한 미확인 | 제6조 ⑥과 이용자 의무 11호. 동의 없는 복제·배포 제한. 개인의 업무 연락 전체를 금지한다고 단정하지 않음 |
-| [반디뷰 8.06 평가판](https://kr.bandisoft.com/bandiview/eula/eula.kr.pdf) · 독점 평가판 | 가정·비영리 | 기업은 구매 전 평가 최대 7일. 상시 업무는 [유료판 정책](https://kr.bandisoft.com/bandiview/help/license-policy/) 확인 | 평가 목적 외 허가 미확인 | 서면 승인 없이 임의 복제·배포 제한 |
 | [네이버 웨일 5.41.429.8](https://policies.whale.naver.com/ko/terms) · 독점 무료 사용권 | 가능 | 자체 사용 가능하다는 [공식 담당자 안내](https://forum.whale.naver.com/topic/27290/) | 제3자 제공 제한 | 데스크톱 약관 제1~3조. 유·무상 제공·배포·판매 금지. Chromium 라이선스와 구분 |
 | [Discord 1.0.9275](https://discord.com/terms) · 서비스 약관 | 서비스 접속용 | 조직 이용과 클라이언트의 개인 사용권 구분 | 양도·재허여 불가 | License to our software 조항상 무단 복제·배포 제한 |
 | [Steam 2.10.91.91](https://store.steampowered.com/subscriber_agreement/?l=koreana) · 구독자 계약 | 클라이언트 개인용 | 2.A에 따른 별도 허용이 없으면 비상업. [PC Café](https://partner.steamgames.com/pccafe) 별도 | 일반 OEM 허가 미확인 | 서면 승인 및 개별 구독 조건 확인. 게임별 라이선스 별도 |
@@ -34,9 +33,13 @@
 | [Autoruns 14.31](https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns) · [Sysinternals](https://learn.microsoft.com/en-us/sysinternals/license-terms) | 가능 | 자체·지원 장비 가능, 상용 소프트웨어 호스팅 금지 | 지원 활동과 납품 구분, 양도 허가 미확인 | [배포 라이선스 미제공](https://learn.microsoft.com/en-us/sysinternals/license-faq) |
 | [OBS Studio 33.0.3](https://github.com/obsproject/obs-studio/blob/33.0.3/COPYING) · GPLv2 기준 | 가능 | 가능 | 소스·고지 조건부 | 플러그인·코덱·상표·재링크 조건도 확인 |
 
-**교체 전 항목** · [HWiNFO64 8.60 non-Pro 약관](https://www.hwinfo.com/files/license.pdf)은 비상업 사용을 무료로 허용하며, 상업 환경에서는 평가 목적으로 14일만 허용합니다. 번들에는 명시적 승인도 필요합니다. 납품과 대리 무인 설치 권한은 미확인입니다. [Pro·32비트판의 조건](https://www.hwinfo.com/licenses/)과 구분해야 합니다. 다하고래는 내장 목록에서 이 한 제품만 교체했습니다.
+### 이전 목록의 약관 조사 기록
 
-## 기본 목록 16종
+[반디뷰 8.06 평가판](https://kr.bandisoft.com/bandiview/eula/eula.kr.pdf)은 가정·비영리 사용과 기업의 구매 전 평가(최대 7일)를 구분합니다. 상시 업무는 [유료판 정책](https://kr.bandisoft.com/bandiview/help/license-policy/)을 확인하세요. 평가 목적 외 납품 허가는 미확인이고 서면 승인 없는 임의 복제·배포는 제한됩니다.
+
+[HWiNFO64 8.60 non-Pro 약관](https://www.hwinfo.com/files/license.pdf)은 비상업 사용을 무료로 허용하며, 상업 환경에서는 평가 목적으로 14일만 허용합니다. 번들에는 명시적 승인도 필요합니다. 납품과 대리 무인 설치 권한은 미확인입니다. [Pro·32비트판의 조건](https://www.hwinfo.com/licenses/)과 구분해야 합니다.
+
+## 기본 목록 15종
 
 제품 소개나 다운로드 주소와 약관 전문은 다를 수 있습니다. 아래에는 제작자와 배포처를, 위의 표에는 사용 권한을 확인한 근거를 정리했습니다.
 
@@ -47,7 +50,6 @@
 | --- | --- | --- |
 | 반디집 | [반디소프트](https://kr.bandisoft.com/bandizip/) | `Bandisoft.Bandizip` |
 | 카카오톡 | [카카오](https://www.kakaocorp.com/page/service/service/KakaoTalk) | `Kakao.KakaoTalk` |
-| 반디뷰 | [반디소프트](https://kr.bandisoft.com/bandiview/) | `Bandisoft.BandiView` |
 | 네이버 웨일 | [NAVER](https://whale.naver.com/download/) | `NAVER.Whale` |
 | Discord | [Discord](https://discord.com/download) | `Discord.Discord` |
 | Steam | [Valve](https://store.steampowered.com/about/) | `Valve.Steam` |
@@ -69,7 +71,7 @@
 ## 실행 방식과 자동화의 한계
 
 - **WinGet** · [설치](https://learn.microsoft.com/en-us/windows/package-manager/winget/install)·[업데이트](https://learn.microsoft.com/en-us/windows/package-manager/winget/upgrade) 명령은 동의 후 `--id`, `--exact`, `--source winget`, `--silent`, `--accept-package-agreements`, `--accept-source-agreements`, `--disable-interactivity`를 사용합니다. 두 수락 옵션은 패키지와 원본의 약관에 대한 수락 의사를 WinGet에 전달합니다. [Microsoft 매니페스트 정책](https://github.com/microsoft/winget-pkgs/blob/master/doc/Policies.md#manifest-agreements)상 제3자 사용권은 각 제공자에게서 받습니다. 명령 옵션이 OEM 권한이나 업체의 일괄 대리 동의 권한까지 부여하지 않습니다. 사용자 추가 앱에도 같은 확인 절차가 적용되며 임의 URL을 약관 링크로 받지 않습니다.
-- **반디소프트** · WinGet 해시 불일치 `0x8A150011`일 때만 공식 배포처에서 다시 받고 [서명·서명자·제품명·버전](../crates/win-adapter/src/winget/bandisoft.rs)을 확인한 뒤 [반디집](https://kr.bandisoft.com/bandizip/help/setup_parameter/)·[반디뷰](https://kr.bandisoft.com/bandiview/help/setup_parameter/)의 `/S`를 사용합니다. 기술적 지원과 상업적 사용 허가는 별개입니다.
+- **반디집** · WinGet 해시 불일치 `0x8A150011`일 때만 공식 배포처에서 다시 받고 [서명·서명자·제품명·버전](../crates/win-adapter/src/winget/bandisoft.rs)을 확인한 뒤 [반디집](https://kr.bandisoft.com/bandizip/help/setup_parameter/)의 `/S`를 사용합니다. 기술적 지원과 상업적 사용 허가는 별개입니다.
 - **포터블·문서 도구** · Process Explorer와 Autoruns는 버전 조회 때도 [Microsoft](https://live.sysinternals.com/) 파일을 임시로 받고 검증합니다. 선택한 경우에만 도구 폴더에 저장하며 자동 실행하지 않습니다. 이음오피스는 버전 조회 시 로컬 목록만 읽고 별도 확인 후 대화형 설치 창을 엽니다.
 - **외부 서비스** · Git·OBS·이음오피스 등의 릴리스 다운로드는 [GitHub 사용 정책](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies)과 저장소별 라이선스에 따릅니다. 표준 Crystal 패키지의 [SourceForge 명령줄 다운로드 안내](https://sourceforge.net/p/forge/documentation/Downloading%20files%20via%20the%20command%20line/)는 취득 방법을 설명합니다. 과도한 자동 요청, 재호스팅, 상업적 일괄 배포에 대한 별도 포괄 허가는 확인하지 않았습니다.
 - **GPU 드라이버** · 사용자가 버튼을 누르면 NVIDIA의 모델·버전 조회 서비스를 사용합니다. [NVIDIA 사이트 약관](https://www.nvidia.com/en-us/about-nvidia/terms-of-service/) 제3조에 상업 목적 제한이 있습니다. 그 약관의 별도 조회 엔드포인트 적용 범위 및 기업 자동 조회 허가는 미확인입니다. [AMD](https://www.amd.com/en/legal/terms-and-conditions.html)·[Intel](https://www.intel.com/content/www/us/en/legal/terms-of-use.html)은 공식 페이지 링크로 안내합니다. 드라이버 파일을 번들하거나 자동으로 설치하지 않습니다. 드라이버 자체의 별도 약관은 대상 사용자가 확인해야 합니다.

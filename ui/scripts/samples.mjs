@@ -130,7 +130,16 @@ try {
   }
   // Exercise the minimum window and a compact sidebar layout. CSS viewport
   // dimensions do not substitute for the independent Windows DPI checks.
-  for (const scene of ['utility', 'inspection', 'history', 'shipping', 'terms', 'diagnostics']) {
+  for (const scene of [
+    'utility',
+    'inspection',
+    'history',
+    'shipping',
+    'terms',
+    'diagnostics',
+    'unlinked',
+    'recovery',
+  ]) {
     for (const [width, height] of [
       [580, 480],
       [960, 640],

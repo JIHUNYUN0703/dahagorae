@@ -21,6 +21,9 @@ pub enum State {
     Missing,
     Current,
     Installed,
+    /// An exact Windows registration vetoes installation. WinGet could
+    /// not associate the package, so even a known version is not "current".
+    Unlinked,
     Update,
     Unknown,
     Unavailable,
@@ -49,7 +52,7 @@ impl Availability {
     }
 }
 
-#[derive(Debug, Copy, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Install,
@@ -59,6 +62,7 @@ pub enum Action {
 pub enum Decision {
     Run(Action),
     Skip(String),
+    UpdateCheck(String),
     Fail(String),
 }
 pub fn decide(mode: Mode, availability: &Availability) -> Decision {
@@ -71,6 +75,7 @@ pub fn decide(mode: Mode, availability: &Availability) -> Decision {
         Update => Decision::Run(Action::Upgrade),
         Current => Decision::Skip("이미 최신 상태입니다.".into()),
         Installed => Decision::Skip(availability.note.clone()),
+        Unlinked => Decision::UpdateCheck(availability.note.clone()),
         Unknown | Unavailable => Decision::Fail(availability.note.clone()),
     }
 }
@@ -84,6 +89,9 @@ pub enum Phase {
     Updating,
     Succeeded,
     Skipped,
+    UpdateCheck,
+    NeedsCheck,
+    LookupError,
     Failed,
     Cancelled,
     Denied,
@@ -99,7 +107,7 @@ impl Phase {
         )
     }
     fn retryable(self) -> bool {
-        matches!(self, Self::Failed | Self::Denied)
+        matches!(self, Self::Failed | Self::Denied | Self::LookupError)
     }
 }
 /// One installer invocation, shared only by its waiter and timed-out job.
@@ -178,6 +186,7 @@ impl Job {
                 self.version = Some(now);
                 (Skipped, "이미 설치된 버전을 유지합니다.".into())
             }
+            InstallResult::Protected(message) => (Stopped, message),
             InstallResult::Failed(message) => (Failed, message),
             InstallResult::ManualDownload(message) => {
                 self.manual_download = true;
@@ -249,6 +258,8 @@ pub enum Restart {
 
 #[derive(Debug, Clone)]
 pub enum InstallResult {
+    /// No installer was started because its durable guard could not be acquired.
+    Protected(String),
     /// The user stopped this queue before launch.
     Cancelled,
     /// An individual installer was dismissed. Other approved jobs may run.
@@ -406,12 +417,20 @@ impl Queue {
         // Windows may still report a missing/old version until it restarts.
         // Never reinstall a pending setup just because the old state remains.
         let resolved = match status.state {
-            State::Unknown | State::Unavailable => false,
-            State::Missing | State::Update => !self.pending_reboot.contains(&status.id),
+            State::Unknown | State::Unavailable | State::Unlinked => false,
+            State::Missing | State::Update => false,
             State::Current | State::Installed => status.installed.is_some(),
         };
-        if resolved && self.blocked_ids.remove(&status.id) {
-            self.pending_reboot.remove(&status.id);
+        if resolved {
+            self.release_hold(&status.id);
+        }
+    }
+
+    /// A verified recovery or a separately confirmed manual release leaves
+    /// history (including any restart advice) untouched.
+    pub fn release_hold(&mut self, id: &str) {
+        if self.blocked_ids.remove(id) {
+            self.pending_reboot.remove(id);
             self.revision += 1;
         }
     }
@@ -509,7 +528,16 @@ impl Queue {
                     continue;
                 }
                 Decision::Fail(message) => {
-                    self.update(i, Failed, message, &mut emit);
+                    let phase = if version.state == State::Unavailable {
+                        LookupError
+                    } else {
+                        NeedsCheck
+                    };
+                    self.update(i, phase, message, &mut emit);
+                    continue;
+                }
+                Decision::UpdateCheck(message) => {
+                    self.update(i, UpdateCheck, message, &mut emit);
                     continue;
                 }
                 Decision::Skip(message) => {
@@ -544,7 +572,8 @@ impl Queue {
                 .await;
             interrupted = matches!(
                 result,
-                InstallResult::Stop(_)
+                InstallResult::Protected(_)
+                    | InstallResult::Stop(_)
                     | InstallResult::TimedOut(_)
                     | InstallResult::Reboot(Restart::Initiated, _)
             );

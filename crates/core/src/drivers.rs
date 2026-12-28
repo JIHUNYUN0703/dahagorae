@@ -255,6 +255,15 @@ fn radeon_key(name: &str) -> Option<String> {
     Some(sku.strip_suffix(" GRAPHICS").unwrap_or(sku).to_owned())
 }
 
+fn intel_key(name: &str) -> Option<String> {
+    let name = normalized(name);
+    let model = name.strip_prefix("INTEL ").unwrap_or(&name);
+    ["UHD GRAPHICS", "IRIS XE", "ARC "]
+        .iter()
+        .any(|family| model.starts_with(family))
+        .then(|| model.to_owned())
+}
+
 // Per-adapter spelling alias check for hardware inventory deduplication.
 // Automatic driver lookup still requires confirmed_geforce()'s 1:1 system check.
 pub(crate) fn alias_matches(native: &Row, wmi_name: &str) -> bool {
@@ -269,6 +278,9 @@ pub(crate) fn alias_matches(native: &Row, wmi_name: &str) -> bool {
         }
         Some(0x1002) => radeon_key(&dxgi_name)
             .zip(radeon_key(wmi_name))
+            .is_some_and(|(a, b)| a == b),
+        Some(0x8086) => intel_key(&dxgi_name)
+            .zip(intel_key(wmi_name))
             .is_some_and(|(a, b)| a == b),
         _ => false,
     }

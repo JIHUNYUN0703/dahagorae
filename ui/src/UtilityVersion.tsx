@@ -12,7 +12,9 @@ export function Versions({ v, target }: { v?: Availability; target?: string }) {
   return (
     <span className="versions" title={v.note}>
       <span className={`state ${v.state}`}>{statusLabel[v.state]}</span>
-      {v.state === 'update' && current && candidate ? (
+      {v.state === 'unlinked' ? (
+        <span>{current ?? '버전 미확인'}</span>
+      ) : v.state === 'update' && current && candidate ? (
         <span>
           {current} <ArrowRight size={12} /> {candidate}
         </span>

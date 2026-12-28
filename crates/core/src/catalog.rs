@@ -97,13 +97,6 @@ pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
             "PC 메신저",
             &["기본"],
         ),
-        standard(
-            "Bandisoft.BandiView",
-            "반디뷰",
-            "미디어",
-            "이미지 뷰어",
-            &["기본"],
-        ),
         standard(WHALE_ID, "네이버 웨일", "인터넷", "웹 브라우저", &["기본"]),
         standard(
             "Discord.Discord",

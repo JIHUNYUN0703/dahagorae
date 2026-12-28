@@ -103,12 +103,14 @@ fn official(stdout: &str) -> bool {
         })
 }
 
-fn valid_version(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
+pub(crate) fn valid_version(s: &str) -> bool {
+    s.len() <= 64
         && s.bytes().any(|b| b.is_ascii_digit())
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".+-_".contains(&b))
+        // A broken numeric field must not fall through as an opaque release
+        // name. Keep named segments such as "2.51.0.windows.1" and "rc.1".
+        && s.split('.').all(|part| part.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric))
 }
 fn latest_version(output: &str, id: &str) -> Option<String> {
     if !output.contains(&format!("[{id}]")) {
@@ -122,7 +124,7 @@ fn latest_version(output: &str, id: &str) -> Option<String> {
         .map(String::from)
 }
 // Only order dotted decimal versions. Opaque versions can still match exactly.
-fn version_order(a: &str, b: &str) -> Option<VersionOrder> {
+pub(crate) fn version_order(a: &str, b: &str) -> Option<VersionOrder> {
     if a == b {
         return Some(VersionOrder::Equal);
     }
@@ -168,10 +170,10 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
     let mut matches = output.lines().filter_map(|line| {
         let cells = line.split_whitespace().collect::<Vec<_>>();
         let idx = cells.iter().rposition(|&cell| cell == package)?;
-        let current = *cells.get(idx + 1)?;
-        Some((current, cells.get(idx + 2).copied()))
+        // A second row ending at the ID is still ambiguous.
+        Some((cells.get(idx + 1).copied(), cells.get(idx + 2).copied()))
     });
-    let Some((current, candidate)) = matches.next() else {
+    let Some((Some(current), candidate)) = matches.next() else {
         return a;
     };
     if matches.next().is_some() || !valid_version(current) {
@@ -179,11 +181,6 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
     }
     a.installed = Some(current.into());
     let catalog_order = version_order(current, &latest);
-    if catalog_order == Some(VersionOrder::Equal) {
-        a.state = State::Current;
-        a.note = "WinGet 최신 버전과 일치합니다.".into();
-        return a;
-    }
     // The available column may be empty, leaving only the source name.
     // Never treat an equal or lower numeric offer as an upgrade.
     if let Some(available) = candidate.filter(|s| !s.eq_ignore_ascii_case("winget")) {
@@ -192,7 +189,7 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
         }
         match version_order(current, available) {
             Some(VersionOrder::Equal | VersionOrder::Greater) => {}
-            None if catalog_order == Some(VersionOrder::Greater) => return a,
+            None if available != latest => return a,
             _ => {
                 a.state = State::Update;
                 a.latest = Some(available.into());
@@ -201,7 +198,10 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
             }
         }
     }
-    if catalog_order == Some(VersionOrder::Greater) {
+    if catalog_order == Some(VersionOrder::Equal) {
+        a.state = State::Current;
+        a.note = "WinGet 최신 버전과 일치합니다.".into();
+    } else if catalog_order == Some(VersionOrder::Greater) {
         a.state = State::Installed;
         a.note = format!(
             "설치된 버전이 WinGet 등록 버전({latest})보다 최신입니다. 업데이트를 생략합니다."
@@ -212,16 +212,43 @@ fn interpret(app: &App, package: &str, latest: String, code: u32, output: &str) 
     a
 }
 
-fn registered_name(app: &App, name: &str) -> bool {
+pub(crate) fn registered_name(app: &App, name: &str) -> bool {
     if app.name.eq_ignore_ascii_case(name) {
         return true;
     }
     let lower = name.to_lowercase();
     let name = lower.as_str();
+    let versioned = |prefix| {
+        name == prefix
+            || name
+                .strip_prefix(prefix)
+                .and_then(|s| s.strip_prefix(' '))
+                .is_some_and(|s| {
+                    let mut parts = s.split_whitespace();
+                    let Some(version) = parts.next() else {
+                        return false;
+                    };
+                    version.as_bytes().first().is_some_and(u8::is_ascii_digit)
+                        && valid_version(version)
+                        && matches!(
+                            parts.next(),
+                            None | Some(
+                                "x64"
+                                    | "x86"
+                                    | "(x64)"
+                                    | "(x86)"
+                                    | "64-bit"
+                                    | "32-bit"
+                                    | "(64-bit)"
+                                    | "(32-bit)"
+                            )
+                        )
+                        && parts.next().is_none()
+                })
+    };
     match app.id.as_str() {
         "Kakao.KakaoTalk" => matches!(name, "kakaotalk" | "kakao talk" | "카카오톡 pc"),
         "Bandisoft.Bandizip" => name == "bandizip",
-        "Bandisoft.BandiView" => name == "bandiview",
         WHALE_ID => matches!(name, "naver whale" | "네이버 웨일" | "naver 웨일"),
         "Daum.PotPlayer" => matches!(
             name,
@@ -244,8 +271,8 @@ fn registered_name(app: &App, name: &str) -> bool {
         }
         "VideoLAN.VLC" => name == "vlc media player",
         "OBSProject.OBSStudio" => matches!(name, "obs-studio" | "obs studio (64bit)"),
-        "CPUID.CPU-Z" => name.starts_with("cpuid cpu-z"),
-        "TechPowerUp.GPU-Z" => name.starts_with("techpowerup gpu-z"),
+        "CPUID.CPU-Z" => versioned("cpuid cpu-z"),
+        "TechPowerUp.GPU-Z" => versioned("techpowerup gpu-z"),
         // The Free installer may append its version. A simple prefix would also match PRO.
         "CPUID.HWMonitor" => {
             let name = name.strip_prefix("cpuid ").unwrap_or(name);
@@ -256,26 +283,45 @@ fn registered_name(app: &App, name: &str) -> bool {
                         .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
                 })
         }
-        "CrystalDewWorld.CrystalDiskInfo" => name.starts_with("crystaldiskinfo "),
-        "CrystalDewWorld.CrystalDiskMark" => name.starts_with("crystaldiskmark "),
+        "CrystalDewWorld.CrystalDiskInfo" => versioned("crystaldiskinfo"),
+        "CrystalDewWorld.CrystalDiskMark" => versioned("crystaldiskmark"),
         "Microsoft.VisualStudioCode" => matches!(
             name,
             "microsoft visual studio code" | "microsoft visual studio code (user)"
         ),
-        "Git.Git" => name.starts_with("git version "),
+        "Git.Git" => name != "git version" && versioned("git version"),
         "Microsoft.OneDrive" => name == "microsoft onedrive",
         _ => false,
     }
 }
 
-fn reconcile(mut item: Availability, record: Option<Registration>) -> Availability {
+fn reconcile(
+    mut item: Availability,
+    record: Result<Option<Registration>, &'static str>,
+) -> Availability {
+    let record = match record {
+        Ok(record) => record,
+        Err(note) => {
+            item.state = State::Unknown;
+            item.package = None;
+            item.installed = None;
+            item.note = note.into();
+            return item;
+        }
+    };
     if item.state == State::Missing
         && let Some(record) = record
     {
         item.installed = record.version.filter(|v| valid_version(v));
         item.package = None;
-        item.state = State::Unknown;
-        item.note = "Windows 설치 목록에는 있지만 WinGet에서 일치하는 패키지를 찾지 못했습니다. 중복 설치를 생략합니다. 앱 자체 업데이트를 확인하세요.".into();
+        // A custom display name is user-provided, not proof of package identity.
+        if dahagorae_core::utility::lookup(&item.id).is_some() {
+            item.state = State::Unlinked;
+            item.note = "Windows에 설치되어 있습니다. WinGet에서 동일한 패키지를 확인하지 못해 업데이트를 생략합니다. 앱 자체 업데이트를 확인하거나 전체 버전을 다시 조회하세요.".into();
+        } else {
+            item.state = State::Unknown;
+            item.note = "같은 이름의 Windows 등록이 있어 중복 설치를 보류합니다. 앱과 버전을 직접 확인하세요.".into();
+        }
     }
     item
 }
@@ -303,9 +349,6 @@ fn whale_registration_status(mut item: Availability, record: Option<Registration
         item.installed = record.version.filter(|v| valid_version(v));
     }
     item.package = None;
-    if item.installed.is_some() {
-        item.state = State::Unknown;
-    }
     item.note
         .push_str(" 웨일 공식 다운로드에서 직접 확인하세요.");
     item
@@ -343,12 +386,16 @@ fn install_args(id: &str, action: Action) -> Vec<&str> {
 pub struct Winget {
     exe: PathBuf,
     cwd: PathBuf,
+    #[cfg(test)]
+    fixture: Option<Arc<install_tests::Fixture>>,
 }
 impl Winget {
     pub async fn connect(refresh: bool) -> Result<Self, String> {
         let cli = Self {
             exe: locate().ok_or(UNAVAILABLE)?,
             cwd: system_dir()?,
+            #[cfg(test)]
+            fixture: None,
         };
         cli.verify_source().await?;
         if refresh {
@@ -382,6 +429,10 @@ impl Winget {
     }
 
     async fn output(&self, args: &[&str], limit: u64) -> Result<Output, String> {
+        #[cfg(test)]
+        if let Some(fixture) = &self.fixture {
+            return Ok(fixture.output(args));
+        }
         let raw = timeout(
             Duration::from_secs(limit),
             self.command(args).kill_on_drop(true).output(),
@@ -421,22 +472,48 @@ impl Winget {
     }
 
     pub async fn inspect(&self, app: &App) -> Result<Availability, String> {
-        let primary = self.inspect_package(app, &app.id).await?;
-        if primary.state != State::Missing {
+        self.inspect_selected(app, None).await
+    }
+
+    // Discovery can try an alternate ID. Verification must stay on the ID
+    // we actually ran, with the same Windows registration checks.
+    async fn inspect_selected(
+        &self,
+        app: &App,
+        selected: Option<&str>,
+    ) -> Result<Availability, String> {
+        let primary = self
+            .inspect_package(app, selected.unwrap_or(&app.id))
+            .await?;
+        // A stale uninstall entry can still have a matching WinGet ID.
+        // Check named built-ins before accepting an upgrade or a verification.
+        // Custom display names are not authoritative for a linked package.
+        if primary.state == State::Missing {
+            if selected.is_none()
+                && let Some(id) = app.alternate
+            {
+                let alternate = self.inspect_package(app, id).await?;
+                if alternate.state != State::Missing {
+                    return Ok(alternate);
+                }
+            }
+        } else if primary.state == State::Unknown
+            || dahagorae_core::utility::lookup(&app.id).is_none()
+        {
             return Ok(primary);
         }
-        if let Some(id) = app.alternate {
-            let alternate = self.inspect_package(app, id).await?;
-            if alternate.state != State::Missing {
-                return Ok(alternate);
-            }
-        }
         let check = app.clone();
+        #[cfg(test)]
+        let fixture = self.fixture.clone();
         let local = tokio::task::spawn_blocking(move || {
+            #[cfg(test)]
+            if let Some(fixture) = fixture {
+                return fixture.registration(&check);
+            }
             registry::registered_app(|name| registered_name(&check, name))
         })
         .await
-        .map_err(|_| "Windows 설치 목록 확인 중 오류가 발생했습니다.")??;
+        .map_err(|_| "Windows 설치 목록 확인 중 오류가 발생했습니다.")?;
         Ok(reconcile(primary, local))
     }
 
@@ -490,6 +567,7 @@ impl Winget {
         before: &Availability,
         cancel: Arc<AtomicBool>,
         progress: &mut InstallProgress<'_>,
+        ticket: crate::recovery::Ticket,
     ) -> InstallResult {
         use InstallResult::*;
         let Some(id) = before
@@ -515,15 +593,24 @@ impl Winget {
         let stopped = cancel.clone();
         let receipt = InstallerReceipt::default();
         let exit = receipt.clone();
+        #[cfg(test)]
+        let fixture = self.fixture.clone();
         let wait = tokio::spawn(async move {
             if stopped.load(Ordering::Acquire) {
                 return None;
             }
-            let result = diagnostics::run_installer(&mut cmd).await;
-            if let Ok(output) = &result {
-                installer::record_exit(&exit, output.code);
+            let result = async {
+                #[cfg(test)]
+                if let Some(fixture) = fixture {
+                    return Ok(fixture.install(&cmd));
+                }
+                diagnostics::run_installer(&mut cmd, |pid| ticket.started(pid)).await
             }
-            Some((result, guard))
+            .await;
+            if let Ok(output) = &result {
+                ticket.exited(installer::record_exit(&exit, output.code));
+            }
+            Some((result, (guard, ticket)))
         });
         let (output, guard) = match InstallerGuard::wait(wait, &cancel, receipt).await {
             Ok(Some((Ok(output), guard))) => (output, guard),
@@ -555,7 +642,7 @@ impl Winget {
         if let Some(failure) = install_failure(&output, action) {
             return failure;
         }
-        after_exit(code, self.inspect_package(app, id).await)
+        after_exit(code, self.inspect_selected(app, Some(id)).await)
     }
 }
 
@@ -609,6 +696,10 @@ fn install_failure(output: &Output, action: Action) -> Option<InstallResult> {
     Some(installer::failure(output.code, message))
 }
 
+#[cfg(test)]
+mod install_tests;
+#[cfg(test)]
+mod registration_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,7 +806,7 @@ mod tests {
                 _: &Availability,
                 progress: &mut InstallProgress<'_>,
             ) -> InstallResult {
-                if app.id == "Bandisoft.BandiView" {
+                if app.id == "Bandisoft.Bandizip" {
                     assert_eq!(action, Action::Install);
                     let output = Output {
                         code: diagnostics::HASH_MISMATCH,
@@ -735,15 +826,15 @@ mod tests {
                     interpret(
                         app,
                         &app.id,
-                        "8.02".into(),
+                        "5.41.429.8".into(),
                         0,
-                        "Bandizip Bandisoft.Bandizip 8.02",
+                        "Whale NAVER.Whale 5.41.429.8",
                     ),
                     false,
                 )
             }
         }
-        let ids = ["Bandisoft.BandiView", "Bandisoft.Bandizip"].map(str::to_owned);
+        let ids = ["Bandisoft.Bandizip", WHALE_ID].map(str::to_owned);
         let mut queue = Queue::new(&ids, Mode::Ensure).unwrap();
         let mut switching = false;
         queue
@@ -796,12 +887,11 @@ mod tests {
 
     #[test]
     fn bandisoft_packages_keep_the_manifest_switches_and_exact_version_detection() {
-        for (package, version, display) in [
-            ("Bandisoft.BandiView", "8.06", "BandiView"),
-            ("Bandisoft.Bandizip", "8.02", "Bandizip"),
-        ] {
+        let package = "Bandisoft.Bandizip";
+        for (version, display) in [("8.02", "Bandizip"), ("8.03", "반디집")] {
             let app = lookup(package).unwrap();
             assert!(registered_name(app, display));
+            assert!(!registered_name(app, "BandiView"));
             assert!(!registered_name(app, &format!("{display} Beta")));
             assert_eq!(
                 interpret(
@@ -955,74 +1045,71 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "Read-only Winget checks and temporary downloads of two x64 packages. No installer is launched."]
+    #[ignore = "Read-only WinGet check and temporary download of Bandizip x64. No installer is launched."]
     async fn live_bandisoft_download_only() {
         let cli = Winget::connect(false).await.unwrap();
-        for id in ["Bandisoft.BandiView", "Bandisoft.Bandizip"] {
-            let app = lookup(id).unwrap();
-            let status = cli.inspect(app).await.unwrap();
-            let version = status.latest.unwrap();
-            let directory = tempfile::tempdir().unwrap();
-            let mut command = cli.command(&[
-                "download",
-                "--id",
-                id,
-                "--exact",
-                "--source",
-                "winget",
-                "--version",
+        let id = "Bandisoft.Bandizip";
+        let app = lookup(id).unwrap();
+        let status = cli.inspect(app).await.unwrap();
+        let version = status.latest.unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let mut command = cli.command(&[
+            "download",
+            "--id",
+            id,
+            "--exact",
+            "--source",
+            "winget",
+            "--version",
+            &version,
+            "--architecture",
+            "x64",
+            "--skip-dependencies",
+            "--disable-interactivity",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--download-directory",
+            directory.path().to_str().unwrap(),
+        ]);
+        let output = timeout(
+            Duration::from_secs(120),
+            diagnostics::run_installer(command.kill_on_drop(true), |_| {}),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let switch = bandisoft::fallback(app, id, output.code).is_some();
+        println!(
+            "{id} {version} {:?} 0x{:08X} signed recovery={switch}",
+            status.state, output.code
+        );
+        if output.code == diagnostics::HASH_MISMATCH {
+            assert!(switch);
+            let Some(InstallResult::Failed(message)) = install_failure(&output, Action::Install)
+            else {
+                panic!("hash bypassed")
+            };
+            assert!(message.contains("SHA-256") && message.contains("0x8A150011"));
+            assert!(message.contains("stdout ·") || message.contains("stderr ·"));
+            println!("{message}");
+        } else {
+            assert!(!switch);
+            assert_eq!(output.code, 0, "{output:?}");
+            let path = std::fs::read_dir(directory.path())
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .find(|p| {
+                    p.extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+                })
+                .expect("verified installer file");
+            let numbers =
+                crate::signature::verified_version(&path, "Bandisoft International Inc.").unwrap();
+            assert!(equivalent(
                 &version,
-                "--architecture",
-                "x64",
-                "--skip-dependencies",
-                "--disable-interactivity",
-                "--accept-package-agreements",
-                "--accept-source-agreements",
-                "--download-directory",
-                directory.path().to_str().unwrap(),
-            ]);
-            let output = timeout(
-                Duration::from_secs(120),
-                diagnostics::run_installer(command.kill_on_drop(true)),
-            )
-            .await
-            .unwrap()
-            .unwrap();
-            let switch = bandisoft::fallback(app, id, output.code).is_some();
-            println!(
-                "{id} {version} {:?} 0x{:08X} signed recovery={switch}",
-                status.state, output.code
-            );
-            if output.code == diagnostics::HASH_MISMATCH {
-                assert!(switch);
-                let Some(InstallResult::Failed(message)) =
-                    install_failure(&output, Action::Install)
-                else {
-                    panic!("hash bypassed")
-                };
-                assert!(message.contains("SHA-256") && message.contains("0x8A150011"));
-                assert!(message.contains("stdout ·") || message.contains("stderr ·"));
-                println!("{message}");
-            } else {
-                assert!(!switch);
-                assert_eq!(output.code, 0, "{output:?}");
-                let path = std::fs::read_dir(directory.path())
-                    .unwrap()
-                    .map(|entry| entry.unwrap().path())
-                    .find(|p| {
-                        p.extension()
-                            .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-                    })
-                    .expect("verified installer file");
-                let numbers =
-                    crate::signature::verified_version(&path, "Bandisoft International Inc.")
-                        .unwrap();
-                assert!(equivalent(
-                    &version,
-                    &numbers.map(|n| n.to_string()).join(".")
-                ));
-                println!("WinGet hash verified, Authenticode publisher and version verified");
-            }
+                &numbers.map(|n| n.to_string()).join(".")
+            ));
+            println!("WinGet hash verified, Authenticode publisher and version verified");
         }
     }
 
@@ -1109,14 +1196,19 @@ mod tests {
             })
         };
         let missing = interpret(whale, WHALE_ID, "5.41.429.8".into(), NOT_FOUND, "");
-        let unmatched = reconcile(missing, record());
+        let unmatched = reconcile(missing, Ok(record()));
         let offline = Availability::unavailable(whale, "WinGet 조회 실패");
         let fallback = whale_registration_status(offline.clone(), record());
+        assert_eq!(unmatched.state, State::Unlinked);
+        assert!(matches!(
+            decide(Mode::Ensure, &unmatched),
+            Decision::UpdateCheck(_)
+        ));
+        assert_eq!(fallback.state, State::Unavailable);
+        assert!(matches!(decide(Mode::Ensure, &fallback), Decision::Fail(_)));
         for item in [unmatched, fallback] {
             assert_eq!(item.installed.as_deref(), Some("5.41.429.7"));
-            assert_eq!(item.state, State::Unknown);
             assert!(item.package.is_none());
-            assert!(matches!(decide(Mode::Ensure, &item), Decision::Fail(_)));
         }
         let unavailable = whale_registration_status(offline, None);
         assert_eq!(unavailable.state, State::Unavailable);
@@ -1168,18 +1260,18 @@ mod tests {
         let missing = interpret(app, &app.id, "26.0".into(), NOT_FOUND, "");
         let local = reconcile(
             missing.clone(),
-            Some(Registration {
+            Ok(Some(Registration {
                 version: Some("25.10".into()),
-            }),
+            })),
         );
-        assert_eq!(local.state, State::Unknown);
+        assert_eq!(local.state, State::Unlinked);
         assert!(local.package.is_none());
         assert_eq!(local.installed.as_deref(), Some("25.10"));
         let tricky = reconcile(
             missing,
-            Some(Registration {
+            Ok(Some(Registration {
                 version: Some("other metadata".into()),
-            }),
+            })),
         );
         assert!(tricky.installed.is_none());
     }

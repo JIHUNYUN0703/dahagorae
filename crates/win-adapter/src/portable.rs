@@ -150,6 +150,13 @@ fn existing(path: &Path, publisher: &str) -> Result<Option<Existing>, String> {
     }))
 }
 
+pub(crate) fn installed_version(app: &App) -> Option<String> {
+    let t = target(app).ok()?;
+    existing(&directory().ok()?.join(t.file), t.publisher)
+        .ok()?
+        .map(|file| display(file.version))
+}
+
 pub(crate) struct Prepared {
     app: App,
     stage: TempPath,

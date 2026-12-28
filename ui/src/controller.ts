@@ -3,9 +3,11 @@ import { api, on } from './bridge'
 import { mergeQueue } from './queueSession'
 import {
   byId,
+  needsReview,
   type Availability,
   type Batch,
   type Inspection,
+  type InstallRecovery,
   type Outcome,
   type ProbeProgress,
   type Queue,
@@ -150,6 +152,18 @@ export function useDesktop() {
   const detect = () => detectOn('inspect')
   const clearAndDetect = () => detectOn('inspect', true)
   const detectHere = () => detectOn('apps')
+  const setRecovery = (recovery?: InstallRecovery) =>
+    setStartup((prev) => (prev ? { ...prev, recovery } : prev))
+  const reviewInstallations = (release?: string) =>
+    perform('read', async () => {
+      const snapshot = release ? await api.review(release) : await api.review()
+      setRecovery(snapshot.recovery)
+      if (snapshot.queue) syncQueue(snapshot.queue, 'startup')
+      if (release) notify('보류 기록만 해제했습니다. 설치는 시작하지 않았습니다.')
+      else if (!snapshot.recovery.error && !snapshot.recovery.items.length)
+        notify('보류 중인 설치가 없습니다. 전체 버전 확인으로 목록을 갱신하세요.')
+      return snapshot.recovery
+    })
   const scanApps = (ids: string[]) =>
     perform('scan', async () => {
       setScan(undefined)
@@ -168,13 +182,18 @@ export function useDesktop() {
         const verified = byId(found)
         setVersions((prev) => ({ ...unrelated(prev), ...verified }))
       }
-      if (currentQueue.current?.blockedIds.length) {
+      if (
+        currentQueue.current?.blockedIds.length ||
+        startup?.recovery?.items.length ||
+        startup?.recovery?.error
+      ) {
         // Only native code can confirm a timed-out installer has exited.
         const snapshot = await api.startup()
+        setRecovery(snapshot.recovery)
         if (snapshot.queue) syncQueue(snapshot.queue, 'startup')
       }
       const count = found.filter((s) => s.state === 'update').length
-      const failed = found.filter((s) => s.state === 'unavailable' || s.state === 'unknown').length
+      const failed = found.filter(needsReview).length
       notify(
         `버전 확인 ${found.length}/${ids.length}개 · 업데이트 ${count}개${failed ? ` · 확인 필요 ${failed}개` : ''}`,
         failed > 0,
@@ -186,8 +205,14 @@ export function useDesktop() {
       // restore it if starting a new batch fails before any progress arrives.
       setQueue(null)
       try {
-        const q = await api.install(ids, mode, officeConfirmed, retryBatch)
+        const { recovery, ...q } = await api.install(ids, mode, officeConfirmed, retryBatch)
+        if (recovery) setRecovery(recovery)
         if (syncQueue(q, 'result')) return q
+      } catch (error) {
+        // A second process may have installed a guard since the dialog opened.
+        const snapshot = await api.startup().catch(() => null)
+        if (snapshot?.recovery) setRecovery(snapshot.recovery)
+        throw error
       } finally {
         setQueue(currentQueue.current)
       }
@@ -228,6 +253,7 @@ export function useDesktop() {
     setMemo,
     detectHere,
     scanApps,
+    reviewInstallations,
     cancel,
     openTool,
   }

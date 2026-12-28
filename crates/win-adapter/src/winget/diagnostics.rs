@@ -162,12 +162,18 @@ pub(super) enum ProcessError {
     Wait(io::Error),
 }
 
-pub(super) async fn run_installer(command: &mut Command) -> Result<Output, ProcessError> {
+pub(super) async fn run_installer(
+    command: &mut Command,
+    started: impl FnOnce(u32),
+) -> Result<Output, ProcessError> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(ProcessError::Launch)?;
+    if let Some(pid) = child.id() {
+        started(pid);
+    }
     let out = child
         .stdout
         .take()

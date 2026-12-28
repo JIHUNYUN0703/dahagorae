@@ -16,7 +16,7 @@ export function mergeQueue(current: Queue | null, next: Queue, progress: boolean
 }
 
 export function isRetryableJob(job: Job) {
-  return (job.phase === 'failed' || job.phase === 'denied') && !job.reboot
+  return ['failed', 'denied', 'lookupError'].includes(job.phase) && !job.reboot
 }
 
 export function retryRequest(queue: Queue | null): Batch | undefined {
@@ -65,7 +65,13 @@ export function resultNotice(queue: Queue, apps: Record<string, App>) {
   if (failed?.manualDownload)
     return `${apps[failed.id].name} 공식 파일 다운로드 또는 검증 실패 · 작업 내역의 공식 배포처를 확인하세요.`
   if (failed) return `${apps[failed.id].name} 작업 실패 · 작업 내역에서 원인을 확인하고 재시도하세요.`
+  const lookup = first('lookupError')
+  if (lookup)
+    return `${apps[lookup.id].name} 조회 오류 · 연결 상태를 확인하고 전체 버전을 다시 조회하세요.`
+  const review = first('needsCheck')
+  if (review) return `${apps[review.id].name} 확인 필요 · ${review.message}`
   if (first('cancelled'))
     return `사용자 취소 · ${attempted.filter((j) => j.phase === 'cancelled').length}개 취소`
-  if (first('stopped')) return '남은 작업이 중단됐습니다. 작업 내역을 확인하세요.'
+  const stopped = first('stopped')
+  if (stopped) return `작업 중단 · ${stopped.message}`
 }

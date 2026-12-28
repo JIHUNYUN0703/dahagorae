@@ -344,7 +344,7 @@ pub(crate) fn video_gpus(data: &Reading) -> impl Iterator<Item = &Row> {
 struct Adapter<'a> {
     row: &'a Row,
     native: bool,
-    memory_labels: Option<(u16, u16)>,
+    wmi_label: Option<u16>,
 }
 
 // A driver SKU can span several physical variants (e.g. GTX 1060 3GB/6GB).
@@ -355,17 +355,32 @@ fn memory_label(name: &str) -> Option<u16> {
     GB.captures(name)?[1].parse().ok()
 }
 
+// The 1060 has two commonly labelled capacities on one driver SKU. Only use
+// an exact dedicated size for a confirmed discrete adapter. Do not round a
+// reservation, use shared memory or substitute the 32-bit WMI AdapterRAM.
+fn measured_1060(row: &Row) -> Option<u16> {
+    let size = match row.positive("DedicatedVideoMemory")? {
+        bytes if bytes == 3 << 30 => 3,
+        bytes if bytes == 6 << 30 => 6,
+        _ => return None,
+    };
+    (row.num("Integrated") == Some(0)
+        && (crate::drivers::alias_matches(row, "GTX 1060")
+            || crate::drivers::alias_matches(row, "GTX 1060 Laptop GPU")))
+    .then_some(size)
+}
+
 fn adapters<'a>(dxgi: &'a Reading, wmi: &'a Reading) -> Vec<Adapter<'a>> {
     let from_wmi = |row| Adapter {
         row,
         native: false,
-        memory_labels: None,
+        wmi_label: None,
     };
     let mut devices: Vec<_> = dxgi_gpus(dxgi)
         .map(|row| Adapter {
             row,
             native: true,
-            memory_labels: None,
+            wmi_label: None,
         })
         .collect();
     let mut unmatched: Vec<_> = (0..devices.len()).collect();
@@ -380,12 +395,7 @@ fn adapters<'a>(dxgi: &'a Reading, wmi: &'a Reading) -> Vec<Adapter<'a>> {
     let consume =
         |devices: &mut [Adapter<'a>], unmatched: &mut Vec<usize>, pos: usize, wmi_name: &str| {
             let device = &mut devices[unmatched.remove(pos)];
-            device.memory_labels = device
-                .row
-                .text("Name")
-                .and_then(|s| memory_label(&s))
-                .zip(memory_label(wmi_name))
-                .filter(|(a, b)| a != b);
+            device.wmi_label = memory_label(wmi_name);
         };
     // An exact match between two unlabeled names can create a false conflict
     // elsewhere. Pair explicit capacities first, then pairs with one label,
@@ -410,7 +420,11 @@ fn adapters<'a>(dxgi: &'a Reading, wmi: &'a Reading) -> Vec<Adapter<'a>> {
                     })
                 }
                 1 | 2 => unmatched.iter().position(|&i| {
-                    let dxgi_mem = devices[i].row.text("Name").and_then(|s| memory_label(&s));
+                    let row = devices[i].row;
+                    let dxgi_mem = row
+                        .text("Name")
+                        .and_then(|s| memory_label(&s))
+                        .or_else(|| measured_1060(row));
                     let compatible = match (dxgi_mem, wmi_mem) {
                         (Some(a), Some(b)) => pass == 1 && a == b,
                         (None, None) => false,
@@ -459,7 +473,7 @@ pub(crate) fn graphics(
         devices.push(Adapter {
             row: &empty,
             native: false,
-            memory_labels: None,
+            wmi_label: None,
         });
     }
     for (
@@ -467,7 +481,7 @@ pub(crate) fn graphics(
         &Adapter {
             row,
             native,
-            memory_labels,
+            wmi_label,
         },
     ) in devices.iter().enumerate()
     {
@@ -490,14 +504,36 @@ pub(crate) fn graphics(
             };
         }
         let shared = p.integrated == Some(true);
-        if let Some((a, b)) = memory_labels {
-            findings.push(p.finding(
-                GpuMemoryLabelMismatch,
-                format!(
-                    "{} 모델명 메모리 표기 불일치 · DXGI {a} GB / WMI {b} GB",
-                    p.title
-                ),
-            ));
+        if native {
+            let dxgi_label = name.as_deref().and_then(memory_label);
+            // Prefer a direct label conflict. Otherwise compare the measured
+            // size with the available label, reporting at most once per GPU.
+            if let (Some(a), Some(b)) = (dxgi_label, wmi_label)
+                && a != b
+            {
+                findings.push(p.finding(
+                    GpuMemoryLabelMismatch,
+                    format!(
+                        "{} 모델명 메모리 표기 불일치 · DXGI {a} GB / WMI {b} GB",
+                        p.title
+                    ),
+                ));
+            } else if let Some(b) = wmi_label.or(dxgi_label)
+                && let Some(a) = measured_1060(row).filter(|&a| a != b)
+            {
+                let source = if wmi_label.is_some() {
+                    "WMI"
+                } else {
+                    "DXGI 모델명"
+                };
+                findings.push(p.finding(
+                    GpuMemoryLabelMismatch,
+                    format!(
+                        "{} 전용 VRAM과 모델명 표기 불일치 · DXGI {a} GiB / {source} {b} GB",
+                        p.title
+                    ),
+                ));
+            }
         }
         let likely_shared = p.integrated.is_none()
             && name

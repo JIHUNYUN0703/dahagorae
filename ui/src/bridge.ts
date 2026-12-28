@@ -7,6 +7,7 @@ import type {
   DriverLookup,
   Group,
   Inspection,
+  InstallRecovery,
   Mode,
   Outcome,
   Preset,
@@ -29,8 +30,19 @@ export const api = {
   discard: (ticket: number) => invoke<void>('discard_preview', { ticket }),
   apply: (ticket: number) => invoke<Outcome>('commit_finish', { ticket, confirmed: true }),
   scan: (ids: string[]) => invoke<Availability[]>('scan_apps', { ids }),
+  review: (release?: string) =>
+    invoke<{ recovery: InstallRecovery; queue: Queue | null }>('review_installations', {
+      release,
+      confirmed: !!release,
+    }),
   install: (ids: string[], mode: Mode, officeConfirmed = false, retryBatch?: number) =>
-    invoke<Queue>('run_queue', { ids, mode, confirmed: true, officeConfirmed, retryBatch }),
+    invoke<Queue & { recovery?: InstallRecovery }>('run_queue', {
+      ids,
+      mode,
+      confirmed: true,
+      officeConfirmed,
+      retryBatch,
+    }),
   driver: (generation: number | null, gpu: number, link: number) =>
     invoke<void>('open_driver', { generation, gpu, link }),
   cancel: () => invoke<void>('cancel_work'),

@@ -39,8 +39,7 @@ const NETWORK: &str = "반디소프트 공식 설치 파일을 받지 못했습�
 const CHANGED: &str =
     "설치 상태가 달라졌거나 확인되지 않아 실행을 중단했습니다. 버전을 다시 확인하세요.";
 
-// Checked against the x64 installer entries in the Microsoft WinGet manifests.
-// Both upstream installers use /S and request elevation in their own manifests.
+// The x64 Bandizip installer uses /S and requests elevation in its manifest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Product {
     id: &'static str,
@@ -48,12 +47,6 @@ pub(super) struct Product {
     url: &'static str,
     filename: &'static str,
 }
-const VIEW: Product = Product {
-    id: "Bandisoft.BandiView",
-    name: "BandiView",
-    url: "https://bandisoft.app/bandiview/BANDIVIEW-SETUP-X64.EXE",
-    filename: "BANDIVIEW-SETUP-X64.EXE",
-};
 const ZIP: Product = Product {
     id: "Bandisoft.Bandizip",
     name: "Bandizip",
@@ -69,9 +62,7 @@ pub(super) fn fallback(app: &App, package: &str, code: u32) -> Option<Product> {
     {
         return None;
     }
-    [VIEW, ZIP]
-        .into_iter()
-        .find(|product| product.id == package)
+    (package == ZIP.id).then_some(ZIP)
 }
 
 fn version(s: &str) -> Option<[u32; 4]> {
@@ -122,8 +113,7 @@ impl Product {
         Ok(body)
     }
 
-    // A valid signature by this company alone is not enough: both products
-    // use the same signer. Check the signed setup description and version.
+    // Other products share this signer. Check the signed setup description and version.
     fn identity(self, info: InstallerInfo, latest: &str) -> Result<String, &'static str> {
         let display = info
             .description
@@ -208,7 +198,7 @@ impl Product {
         before: &Availability,
         action: Action,
         cancel: Arc<AtomicBool>,
-        guard: InstallerGuard,
+        (guard, ticket): (InstallerGuard, crate::recovery::Ticket),
         progress: &mut InstallProgress<'_>,
         reason: String,
     ) -> InstallResult {
@@ -252,8 +242,9 @@ impl Product {
                     let read =
                         || registry::confirmed_registration(|name| registered_name(app, name));
                     checked_run(&before, action, target, &stopped, read, || {
+                        ticket.fallback(target).map_err(LaunchError::Protection)?;
                         let _ = verified.send(target.to_owned());
-                        setup.launch(&exit)
+                        setup.launch(&exit, &ticket)
                     })
                 },
             )
@@ -327,6 +318,7 @@ fn checked_run(
     }
     let code = match launch() {
         Ok(code) => code,
+        Err(LaunchError::Protection(reason)) => return Protected(reason.into()),
         Err(LaunchError::Blocked(code)) => {
             let hint =
                 super::diagnostics::hint(code).unwrap_or("Windows에서 설치 실행을 차단했습니다.");

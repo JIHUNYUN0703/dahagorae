@@ -1,6 +1,7 @@
 use crate::{
     office,
     portable::{self, Prepared},
+    recovery::Recovery,
     winget::Winget,
 };
 use dahagorae_core::{
@@ -27,6 +28,9 @@ use tokio::{
 // Shared by WinGet, signed Bandisoft fallback and the interactive office installer. A timeout leaves the
 // guard with the process waiter, so another queue cannot overlap the installer.
 static INSTALLING: AtomicBool = AtomicBool::new(false);
+// Tests that acquire the real process-wide slot must not race each other.
+#[cfg(test)]
+pub(crate) static INSTALLER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 pub fn installer_running() -> bool {
     INSTALLING.load(Ordering::Acquire)
 }
@@ -188,38 +192,50 @@ impl UtilityPort for UtilityService {
         if self.cancel.load(Ordering::Acquire) {
             return InstallResult::Cancelled;
         }
-        match app.source {
-            Source::Winget => match self.cli().await {
-                Ok(cli) => {
-                    cli.install(app, action, before, self.cancel.clone(), progress)
-                        .await
+        Recovery::local()
+            .protect(app, action, before, |ticket| async move {
+                if self.cancel.load(Ordering::Acquire) {
+                    return InstallResult::Cancelled;
                 }
-                Err(e) => Failed(e),
-            },
-            Source::IeumOffice => office::install(before, self.cancel.clone()).await,
-            Source::Direct => {
-                let item = self
-                    .pending
-                    .lock()
-                    .ok()
-                    .and_then(|mut items| items.remove(&app.id));
-                let Some(item) = item else {
-                    return Failed("검증된 임시 파일이 없습니다.".into());
-                };
-                let cancel = self.cancel.clone();
-                tokio::task::spawn_blocking(move || {
-                    if cancel.load(Ordering::Acquire) {
-                        return InstallResult::Cancelled;
+                match app.source {
+                    Source::Winget => match self.cli().await {
+                        Ok(cli) => {
+                            cli.install(app, action, before, self.cancel.clone(), progress, ticket)
+                                .await
+                        }
+                        Err(e) => Failed(e),
+                    },
+                    Source::IeumOffice => {
+                        office::install(before, self.cancel.clone(), ticket).await
                     }
-                    match item.install() {
-                        Ok(status) => InstallResult::Verified(status, false),
-                        Err(msg) => Failed(msg),
+                    Source::Direct => {
+                        let item = self
+                            .pending
+                            .lock()
+                            .ok()
+                            .and_then(|mut items| items.remove(&app.id));
+                        let Some(item) = item else {
+                            return Failed("검증된 임시 파일이 없습니다.".into());
+                        };
+                        let cancel = self.cancel.clone();
+                        tokio::task::spawn_blocking(move || {
+                            let _ticket = ticket;
+                            if cancel.load(Ordering::Acquire) {
+                                return InstallResult::Cancelled;
+                            }
+                            match item.install() {
+                                Ok(status) => InstallResult::Verified(status, false),
+                                Err(msg) => Failed(msg),
+                            }
+                        })
+                        .await
+                        .unwrap_or_else(|_| {
+                            InstallResult::Stop("포터블 설치 상태를 확인할 수 없습니다.".into())
+                        })
                     }
-                })
-                .await
-                .unwrap_or_else(|_| Failed("포터블 설치 중 오류가 발생했습니다.".into()))
-            }
-        }
+                }
+            })
+            .await
     }
 }
 
@@ -306,6 +322,7 @@ mod tests {
 
     #[tokio::test]
     async fn installer_slot_is_exclusive_until_the_waiter_releases_it() {
+        let _serial = INSTALLER_TEST.lock().await;
         for (code, reboot) in [
             (3010, true),
             (0x8a150109, true),

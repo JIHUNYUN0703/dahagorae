@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { App } from '../src/App'
 import { api, on } from '../src/bridge'
 import type { App as Program, Availability, Inspection, Preset, Queue, Startup } from '../src/model'
-import { filterApps, valueText } from '../src/model'
+import { filterApps, officialDownload, valueText } from '../src/model'
 import { drawCard, wrap } from '../src/cardImage'
 import { cardFixture, sample } from './cardFixture'
 import projectLicense from '../../LICENSE?raw'
@@ -25,6 +25,7 @@ vi.mock('../src/bridge', () => ({
     discard: vi.fn(async () => {}),
     apply: vi.fn(),
     install: vi.fn(),
+    review: vi.fn(),
     scan: vi.fn(),
     cancel: vi.fn(),
     backups: vi.fn(),
@@ -612,7 +613,7 @@ it('never copies the previous card while checking an edited memo', async () => {
   const user = await open()
   await user.click(button('출고 카드'))
   const first = await screen.findByAltText('PC 출고 카드 미리보기')
-  expect(screen.getByText(`감지 일시 ${cardFixture.detectedAt} · 다하고래 v0.3.1 HF3`)).toBeTruthy()
+  expect(screen.getByText(`감지 일시 ${cardFixture.detectedAt} · 다하고래 v0.3.1 HF4`)).toBeTruthy()
   await user.click(button('이미지 복사 (PNG)'))
   expect(api.copy).toHaveBeenCalledWith(inspection.generation, '', { format: 'png', image: 'ZmFrZQ==' })
   await user.click(button('텍스트 복사'))
@@ -703,7 +704,6 @@ const dialog = () => within(screen.getByRole('dialog'))
 const essentials = [
   ['Bandisoft.Bandizip', '반디집'],
   ['Kakao.KakaoTalk', '카카오톡'],
-  ['Bandisoft.BandiView', '반디뷰'],
   ['NAVER.Whale', '네이버 웨일'],
   ['Discord.Discord', 'Discord'],
   ['Valve.Steam', 'Steam'],
@@ -715,6 +715,8 @@ const diagnostics = [
   ['CrystalDewWorld.CrystalDiskInfo', 'CrystalDiskInfo'],
   ['CrystalDewWorld.CrystalDiskMark', 'CrystalDiskMark'],
 ]
+const mixedSix = [...essentials, diagnostics[0]]
+
 function withTwoPacks(availability: Availability[] = []) {
   const apps = [
     ...essentials.map(([id, name]) => ({ ...catalog[1], id, name, packs: ['기본'] })),
@@ -744,6 +746,21 @@ function completedBatch(ids: string[], mode: Queue['mode']): Queue {
   }
 }
 
+it('excludes retired BandiView from links and bulk updates even with a stale version result', async () => {
+  const retired = 'Bandisoft.BandiView'
+  expect(officialDownload(retired)).toBeUndefined()
+  const ids = [...essentials, ...diagnostics].map(([id]) => id)
+  const user = await withTwoPacks([...ids, retired].map((id) => ({ ...version, id })))
+  expect(screen.queryByRole('checkbox', { name: '반디뷰' })).toBeNull()
+  expect(button('업데이트 가능 10개')).toBeTruthy()
+  await user.click(button('일괄 업데이트 10개'))
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/반디뷰|BandiView/)
+  vi.mocked(api.install).mockResolvedValueOnce(completedBatch(ids, 'updates'))
+  await user.click(dialog().getByRole('checkbox'))
+  await user.click(button('작업 시작'))
+  expect(api.install).toHaveBeenCalledExactlyOnceWith(ids, 'updates', false, undefined)
+})
+
 it('keeps HWMonitor Free in the five-app inspection pack and sends its exact WinGet ID', async () => {
   const user = await withTwoPacks()
   await user.click(button(/PC 점검/))
@@ -765,14 +782,14 @@ it('keeps HWMonitor Free in the five-app inspection pack and sends its exact Win
 })
 
 it('shows commercial limits on updates and opens terms without altering consent or batch mode', async () => {
-  const ids = ['Bandisoft.BandiView', 'Valve.Steam']
+  const ids = ['Bandisoft.Bandizip', 'Valve.Steam']
   const user = await withTwoPacks(ids.map((id) => ({ ...version, id })))
   await user.click(button('일괄 업데이트 2개'))
-  expect(dialog().getByText(/구매 전 평가.*7일/)).toBeTruthy()
+  expect(dialog().getByText(/복제·배포에는 서면 승인/)).toBeTruthy()
   expect(dialog().getByText(/개인·비상업적/)).toBeTruthy()
   const check = dialog().getByRole('checkbox')
-  await user.click(dialog().getByRole('button', { name: '반디뷰 공식 약관' }))
-  expect(api.tool).toHaveBeenCalledWith({ terms: 'Bandisoft.BandiView' })
+  await user.click(dialog().getByRole('button', { name: '반디집 공식 약관' }))
+  expect(api.tool).toHaveBeenCalledWith({ terms: 'Bandisoft.Bandizip' })
   expect(disabled(button('작업 시작'))).toBe(true)
   await user.click(check)
   await user.click(dialog().getByRole('button', { name: 'Steam 공식 약관' }))
@@ -784,11 +801,12 @@ it('shows commercial limits on updates and opens terms without altering consent 
   expect(api.install).toHaveBeenCalledExactlyOnceWith(ids, 'updates', false, undefined)
 })
 
-it('offers all sixteen built-in terms in About without scanning or opening third parties automatically', async () => {
+it('offers all fifteen built-in terms in About without scanning or opening third parties automatically', async () => {
   const user = await withTwoPacks()
   await user.click(button('다하고래 정보 및 라이선스'))
   await user.click(await screen.findByText('외부 프로그램 이용 조건'))
-  expect(dialog().getAllByRole('listitem')).toHaveLength(16)
+  expect(dialog().getAllByRole('listitem')).toHaveLength(15)
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/반디뷰|BandiView/)
   expect(dialog().getByRole('button', { name: 'GPU-Z 공식 라이선스 안내' }).title).toBe(
     'https://www.techpowerup.com/gpuz/',
   )
@@ -801,7 +819,7 @@ it('offers all sixteen built-in terms in About without scanning or opening third
 })
 
 function sixApps(retries: number, success: boolean): Queue {
-  const jobs = essentials.map(([id], index) => ({
+  const jobs = mixedSix.map(([id], index) => ({
     id,
     attempt: 1,
     phase: 'succeeded' as const,
@@ -831,15 +849,131 @@ function sixApps(retries: number, success: boolean): Queue {
   }
 }
 
+it.each([null, '25.10'])(
+  'HF4 keeps an unlinked registration (%s) out of failures, success and retries',
+  async (installed) => {
+    const user = await withTwoPacks()
+    const batch = sixApps(0, true)
+    const kakao = batch.jobs[1]
+    kakao.phase = 'updateCheck'
+    kakao.message = 'Windows에 설치됨 · WinGet 연결 불가. 앱 자체 업데이트를 확인하세요.'
+    kakao.version = { id: kakao.id, state: 'unlinked', installed, latest: '26.0', note: kakao.message }
+    vi.mocked(api.install).mockResolvedValueOnce(batch)
+    await user.click(button(/기본 필수/))
+    await user.click(tile('CPU-Z'))
+    await user.click(button('선택 설치·업데이트'))
+    await user.click(dialog().getByRole('checkbox'))
+    await user.click(button('작업 시작'))
+    expect(dialog().getByText('6 / 6개 처리')).toBeTruthy()
+    expect(dialog().getByText(/완료 5 · 실패 0 · 설치됨 · 업데이트 확인 필요 1/)).toBeTruthy()
+    expect(dialog().getByText('설치됨 · 업데이트 확인 필요')).toBeTruthy()
+    expect(dialog().queryByRole('button', { name: /재시도/ })).toBeNull()
+    await user.click(dialog().getByText('닫기'))
+    expect(selected('카카오톡')).toBe(false)
+    expect(tile('카카오톡').textContent).toContain('설치됨 · 업데이트 확인 필요')
+    expect(tile('카카오톡').textContent).not.toContain('최신')
+    expect(tile('카카오톡').textContent).toContain(installed ?? '버전 미확인')
+    await user.click(button('확인 필요 1개'))
+    expect(tile('카카오톡').textContent).toContain('앱 자체 업데이트')
+    expect(api.install).toHaveBeenCalledExactlyOnceWith(
+      mixedSix.map(([id]) => id),
+      'ensure',
+      false,
+      undefined,
+    )
+  },
+)
+
+it('HF4 submits one update-only request while a repeated start is still waiting for IPC', async () => {
+  const user = await withTwoPacks([version])
+  let finish!: (queue: Queue) => void
+  vi.mocked(api.install).mockReturnValueOnce(
+    new Promise<Queue>((resolve) => {
+      finish = resolve
+    }),
+  )
+  await user.click(button('일괄 업데이트 1개'))
+  await user.click(dialog().getByRole('checkbox'))
+  await user.dblClick(button('작업 시작'))
+  expect(api.install).toHaveBeenCalledExactlyOnceWith([version.id], 'updates', false, undefined)
+  expect(disabled(button('전체 버전 확인'))).toBe(true)
+  expect(disabled(tile('반디집'))).toBe(true)
+  await act(async () => finish(completedBatch([version.id], 'updates')))
+  expect(dialog().getByText('1 / 1개 처리')).toBeTruthy()
+  expect(api.install).toHaveBeenCalledTimes(1)
+})
+
+it('HF4 retries only the three actionable errors in a mixed six-app update batch', async () => {
+  const ids = mixedSix.map(([id]) => id)
+  const user = await withTwoPacks(ids.map((id) => ({ ...version, id })))
+  const queue = sixApps(0, false)
+  queue.mode = 'updates'
+  queue.blockedIds = [ids[0]]
+  const phases = ['succeeded', 'updateCheck', 'needsCheck', 'lookupError', 'denied', 'failed'] as const
+  const states = ['current', 'unlinked', 'unknown', 'unavailable', 'update', 'update'] as const
+  queue.jobs.forEach((job, i) => {
+    job.phase = phases[i]
+    job.version = { ...version, id: job.id, state: states[i] }
+    job.message = '원래 결과 ' + i
+  })
+  queue.log = [...queue.jobs]
+  vi.mocked(api.install).mockResolvedValueOnce(queue)
+  await user.click(button('일괄 업데이트 6개'))
+  await user.click(dialog().getByRole('checkbox'))
+  await user.click(button('작업 시작'))
+  expect(dialog().getByText('6 / 6개 처리')).toBeTruthy()
+  expect(
+    dialog().getByText(
+      '완료 1 · 실패 1 · 설치됨 · 업데이트 확인 필요 1 · 설치 확인 필요 1 · 조회 오류 1 · 권한 거부 1',
+    ),
+  ).toBeTruthy()
+  expect(dialog().getByText('재부팅 필요')).toBeTruthy()
+  await user.click(button('실패·권한 거부·조회 오류 3개 재시도'))
+  for (const [, name] of mixedSix.slice(0, 3)) expect(dialog().queryByText(name)).toBeNull()
+  for (const [, name] of mixedSix.slice(3)) expect(dialog().getByText(name)).toBeTruthy()
+  const jobs = queue.jobs.map((job, i) =>
+    i < 3 ? job : { ...job, attempt: 2, phase: 'succeeded' as const, message: '재조회 완료' },
+  )
+  vi.mocked(api.install).mockResolvedValueOnce({
+    ...queue,
+    jobs,
+    retries: 1,
+    revision: queue.revision + 1,
+    log: [...queue.log, ...jobs.slice(3)],
+  })
+  await user.click(dialog().getByRole('checkbox'))
+  await user.click(button('작업 시작'))
+  expect(api.install).toHaveBeenCalledTimes(2)
+  expect(api.install).toHaveBeenLastCalledWith(ids.slice(3), 'updates', false, queue.batchId)
+  expect(
+    dialog().getByText(
+      '완료 4 · 실패 0 · 설치됨 · 업데이트 확인 필요 1 · 설치 확인 필요 1 · 재시도 1회',
+    ),
+  ).toBeTruthy()
+  expect(dialog().getByText('재부팅 필요')).toBeTruthy()
+  expect(dialog().queryByRole('button', { name: /재시도/ })).toBeNull()
+  await user.click(button('작업 로그'))
+  const log = within(screen.getByRole('log'))
+  expect(log.getAllByText(/원래 결과/)).toHaveLength(6)
+  expect(log.getAllByText('재조회 완료')).toHaveLength(3)
+})
+
 it.each([1, 2])(
   'keeps all six final results, reboot and failure logs after %i retries',
   async (tries) => {
     const user = await withTwoPacks()
     vi.mocked(api.install).mockResolvedValueOnce(sixApps(0, false))
     await user.click(button(/기본 필수/))
+    await user.click(tile('CPU-Z'))
     await user.click(button('선택 설치·업데이트'))
     await user.click(dialog().getByRole('checkbox'))
     await user.click(button('작업 시작'))
+    expect(api.install).toHaveBeenCalledExactlyOnceWith(
+      mixedSix.map(([id]) => id),
+      'ensure',
+      false,
+      undefined,
+    )
     expect(dialog().getByText(/완료 5 · 실패 1/)).toBeTruthy()
     expect(dialog().getByText('재부팅 필요')).toBeTruthy()
     await user.click(dialog().getByText('닫기'))
@@ -854,15 +988,15 @@ it.each([1, 2])(
         await user.click(dialog().getByText('닫기'))
         await user.click(button('선택 항목 재시도'))
       } else await user.click(button('실패 1개 재시도'))
-      expect(dialog().getByText('Steam')).toBeTruthy()
+      expect(dialog().getByText('CPU-Z')).toBeTruthy()
       expect(dialog().queryByText('반디집')).toBeNull()
       expect(api.install).toHaveBeenCalledTimes(attempt)
       await user.click(dialog().getByRole('checkbox'))
       await user.click(button('작업 시작'))
-      expect(api.install).toHaveBeenLastCalledWith(['Valve.Steam'], 'ensure', false, 1)
+      expect(api.install).toHaveBeenLastCalledWith(['CPUID.CPU-Z'], 'ensure', false, 1)
       expect(dialog().getByText('6 / 6개 처리')).toBeTruthy()
       expect(dialog().getByText('재부팅 필요')).toBeTruthy()
-      for (const [, name] of essentials) expect(dialog().getAllByText(name)).toHaveLength(1)
+      for (const [, name] of mixedSix) expect(dialog().getAllByText(name)).toHaveLength(1)
     }
     expect(dialog().getByText(`완료 6 · 실패 0 · 재시도 ${tries}회`)).toBeTruthy()
     expect(dialog().queryByRole('button', { name: /재시도/ })).toBeNull()
@@ -965,6 +1099,127 @@ it('retains prior batches while a new job runs, rejects old events, and restores
   await user.click(button('작업 내역'))
   expect(dialog().getByText('이미 설치됨')).toBeTruthy()
   expect(dialog().getAllByRole('option')).toHaveLength(2)
+})
+
+const heldApp = {
+  id: 'Bandisoft.Bandizip',
+  reboot: false,
+  running: false,
+  exitUnconfirmed: false,
+  installed: '8.01',
+  releaseToken: 'pending-1',
+}
+const protectedStartup = {
+  ...initial,
+  availability: [version],
+  recovery: { items: [heldApp], error: null, resetToken: null },
+}
+const clearRecovery = { recovery: { items: [], error: null, resetToken: null }, queue: null }
+it('HF4 prevents retry from bypassing a recovered installation guard', async () => {
+  const queue = completedBatch([version.id], 'updates')
+  queue.jobs[0].phase = 'failed'
+  queue.jobs[0].message = '과거 실패'
+  vi.mocked(api.startup).mockResolvedValueOnce({ ...protectedStartup, queue })
+  const user = await open()
+  await user.click(button('작업 내역'))
+  expect(disabled(button('실패 1개 재시도'))).toBe(true)
+  await user.click(button('실패 1개 재시도'))
+  expect(dialog().queryByText('작업 시작')).toBeNull()
+  expect(api.install).not.toHaveBeenCalled()
+})
+it('HF4 restores holds without a queue and never includes them in bulk updates or presets', async () => {
+  vi.mocked(api.startup).mockResolvedValueOnce(protectedStartup)
+  const user = await open()
+  expect(screen.getByText(/이전 설치 작업/)).toBeTruthy()
+  expect(screen.getByText(/확인한 버전 8\.01/)).toBeTruthy()
+  expect(disabled(tile('반디집'))).toBe(true)
+  expect(disabled(button('일괄 업데이트 0개'))).toBe(true)
+  await user.click(button(/기본 필수/))
+  expect(selected('카카오톡')).toBe(true)
+  expect(selected('반디집')).toBe(false)
+  expect(api.install).not.toHaveBeenCalled()
+  expect(api.scan).not.toHaveBeenCalled()
+  vi.mocked(api.review).mockResolvedValueOnce(clearRecovery)
+  await user.click(button('설치 상태 다시 확인'))
+  expect(api.review).toHaveBeenCalledExactlyOnceWith()
+  expect(disabled(tile('반디집'))).toBe(false)
+  expect(disabled(button('일괄 업데이트 1개'))).toBe(false)
+  expect(api.install).not.toHaveBeenCalled()
+})
+
+it('HF4 asks for explicit manual confirmation after checking unresolved installs', async () => {
+  vi.mocked(api.startup).mockResolvedValueOnce(protectedStartup)
+  const user = await open()
+  expect(screen.queryByRole('button', { name: /보류 해제/ })).toBeNull()
+  vi.mocked(api.review).mockResolvedValueOnce({ recovery: protectedStartup.recovery, queue: null })
+  await user.click(button('설치 상태 다시 확인'))
+  await user.click(button('반디집 보류 해제'))
+  expect(disabled(button('보류 해제 확인'))).toBe(true)
+  await user.click(dialog().getByRole('checkbox'))
+  vi.mocked(api.review).mockResolvedValueOnce(clearRecovery)
+  await user.click(button('보류 해제 확인'))
+  expect(api.review).toHaveBeenLastCalledWith('pending-1')
+  expect(disabled(tile('반디집'))).toBe(false)
+  expect(api.install).not.toHaveBeenCalled()
+})
+
+it('HF4 RC01 keeps a target-version app held and asks about a possible restart after a lost exit', async () => {
+  const recovery = {
+    ...protectedStartup.recovery,
+    items: [{ ...heldApp, installed: '8.03', exitUnconfirmed: true }],
+  }
+  vi.mocked(api.startup).mockResolvedValueOnce({ ...protectedStartup, recovery })
+  const user = await open()
+  expect(screen.getByText(/설치 종료 결과 미확인/).textContent).toContain('확인한 버전 8.03')
+  expect(screen.getByText(/재부팅이 필요할 수 있습니다/)).toBeTruthy()
+  expect(screen.queryByText('재부팅 필요')).toBeNull()
+  expect(disabled(tile('반디집'))).toBe(true)
+  expect(screen.queryByRole('button', { name: /보류 해제/ })).toBeNull()
+  vi.mocked(api.review).mockResolvedValueOnce({ recovery, queue: null })
+  await user.click(button('설치 상태 다시 확인'))
+  expect(disabled(button('일괄 업데이트 0개'))).toBe(true)
+  await user.click(button('반디집 보류 해제'))
+  expect(dialog().getByRole('checkbox', { name: /필요한 Windows 재시작을 마쳤고/ })).toBeTruthy()
+  expect(disabled(button('보류 해제 확인'))).toBe(true)
+  await user.click(button('취소'))
+  expect(disabled(tile('반디집'))).toBe(true)
+  expect(api.review).toHaveBeenCalledExactlyOnceWith()
+  expect(api.install).not.toHaveBeenCalled()
+})
+
+it.each([true, false])(
+  'HF4 blocks release while running or pending reboot (running %s)',
+  async (running) => {
+    const recovery = {
+      ...protectedStartup.recovery,
+      items: [{ ...heldApp, running, reboot: !running, releaseToken: null }],
+    }
+    vi.mocked(api.startup).mockResolvedValueOnce({ ...protectedStartup, recovery })
+    const user = await open()
+    vi.mocked(api.review).mockResolvedValueOnce({ recovery, queue: null })
+    await user.click(button('설치 상태 다시 확인'))
+    expect(screen.queryByRole('button', { name: /보류 해제/ })).toBeNull()
+    expect(disabled(tile('반디집'))).toBe(true)
+    expect(screen.getAllByText(running ? /설치 진행 중/ : /재부팅 필요/).length).toBeGreaterThan(0)
+    expect(api.install).not.toHaveBeenCalled()
+  },
+)
+
+it('HF4 keeps damaged journals fail-closed until a separately confirmed reset', async () => {
+  const recovery = { items: [], error: '보류 기록 손상', resetToken: 'bad-record' }
+  vi.mocked(api.startup).mockResolvedValueOnce({ ...protectedStartup, recovery })
+  const user = await open()
+  expect(disabled(tile('반디집')) && disabled(tile('카카오톡'))).toBe(true)
+  expect(disabled(button('일괄 업데이트 0개'))).toBe(true)
+  vi.mocked(api.review).mockResolvedValueOnce({ recovery, queue: null })
+  await user.click(button('설치 상태 다시 확인'))
+  await user.click(button('보류 기록 재설정'))
+  expect(disabled(button('보류 해제 확인'))).toBe(true)
+  await user.click(dialog().getByRole('checkbox'))
+  vi.mocked(api.review).mockResolvedValueOnce(clearRecovery)
+  await user.click(button('보류 해제 확인'))
+  expect(api.review).toHaveBeenLastCalledWith('bad-record')
+  expect(api.install).not.toHaveBeenCalled()
 })
 
 it.each([false, true])(
@@ -1280,16 +1535,16 @@ it('keeps bulk updates separate from filtered selection and from individually ch
   expect(api.install).not.toHaveBeenCalled()
 })
 
-it('shows exactly two presets, the six essentials first and only their IDs in the confirmed queue', async () => {
+it('shows exactly two presets, the five essentials first and only their IDs in the confirmed queue', async () => {
   const user = await withTwoPacks()
   const quick = within(screen.getByRole('region', { name: '빠른 선택' }))
   expect(quick.getAllByRole('button')).toHaveLength(2)
-  expect(quick.getByRole('button', { name: /기본 필수/ }).textContent).toContain('6개')
+  expect(quick.getByRole('button', { name: /기본 필수/ }).textContent).toContain('5개')
   expect(quick.getByRole('button', { name: /PC 점검/ }).textContent).toContain('5개')
   expect(
     screen
       .getAllByRole('checkbox')
-      .slice(0, 6)
+      .slice(0, 5)
       .map((tile) => tile.getAttribute('aria-label')),
   ).toEqual(essentials.map(([, name]) => name))
   const ids = essentials.map(([id]) => id)
@@ -1314,9 +1569,9 @@ it('shows exactly two presets, the six essentials first and only their IDs in th
   expect(
     ['Git', '이음오피스', 'Process Explorer', 'Autoruns', 'OBS Studio', '외부 앱'].some(selected),
   ).toBe(false)
-  expect(button(/개 선택/).textContent).toContain('6개 선택')
+  expect(button(/개 선택/).textContent).toContain('5개 선택')
   await user.click(button('선택 설치·업데이트'))
-  expect(dialog().getByRole('heading').textContent).toContain('6개 앱')
+  expect(dialog().getByRole('heading').textContent).toContain('5개 앱')
   expect(dialog().getAllByText('WinGet · NAVER.Whale')).toHaveLength(1)
   await user.click(dialog().getByRole('checkbox'))
   await user.click(button('작업 시작'))
@@ -1340,8 +1595,8 @@ it('toggles only the five diagnostic tools and preserves independent choices', a
   expect(screen.getAllByRole('checkbox', { checked: true })).toEqual([tile('Git')])
   await user.click(button('선택 해제'))
   await user.click(button(/전문가 도구/))
-  await user.click(button('기본·점검 앱 선택 (+11)'))
-  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(11)
+  await user.click(button('기본·점검 앱 선택 (+10)'))
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(10)
   expect(
     ['Git', '이음오피스', 'Process Explorer', 'Autoruns', 'OBS Studio', '외부 앱'].some(selected),
   ).toBe(false)
@@ -1354,7 +1609,7 @@ it('keeps direct choices, detaches incomplete packs and clears hidden selections
   const check = button(/PC 점검/)
   await user.click(tile('반디집'))
   await user.click(basic)
-  expect(basic.textContent).toContain('5개')
+  expect(basic.textContent).toContain('4개')
   await user.click(basic)
   expect(selected('반디집')).toBe(true)
   expect(selected('카카오톡')).toBe(false)
@@ -1374,7 +1629,7 @@ it('keeps direct choices, detaches incomplete packs and clears hidden selections
   await user.click(button('검색어 지우기'))
   await user.click(button(/전문가 도구/))
   expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
-  expect(basic.textContent).toContain('6개')
+  expect(basic.textContent).toContain('5개')
   expect(check.textContent).toContain('5개')
   expect(disabled(button('선택 설치·업데이트'))).toBe(true)
   expect(api.install).not.toHaveBeenCalled()
@@ -1431,18 +1686,14 @@ it('routes Whale updates through WinGet and offers the official site after failu
   expect(api.install).toHaveBeenCalledTimes(1)
 })
 
-it('opens only the requested Bandisoft page from each card without selecting or running an app', async () => {
+it('opens only the Bandizip page without selecting or running an app', async () => {
   const user = await withTwoPacks()
-  for (const [name, tool] of [
-    ['반디뷰', 'bandiView'],
-    ['반디집', 'bandizip'],
-  ]) {
-    const download = button(name + ' 공식 다운로드')
-    expect(download.title).toContain('kr.bandisoft.com')
-    await user.click(download)
-    expect(api.tool).toHaveBeenLastCalledWith(tool)
-    expect(selected(name)).toBe(false)
-  }
+  const download = button('반디집 공식 다운로드')
+  expect(download.title).toContain('kr.bandisoft.com')
+  expect(screen.queryByRole('button', { name: '반디뷰 공식 다운로드' })).toBeNull()
+  await user.click(download)
+  expect(api.tool).toHaveBeenCalledExactlyOnceWith('bandizip')
+  expect(selected('반디집')).toBe(false)
   expect(api.install).not.toHaveBeenCalled()
 })
 
@@ -1499,23 +1750,23 @@ it('counts newer Bandizip as already installed in the four-app batch without off
 })
 
 it('keeps WinGet details and manual recovery in both history views after the next app succeeds', async () => {
-  const view: Availability = {
+  const zip: Availability = {
     ...version,
-    id: 'Bandisoft.BandiView',
+    id: 'Bandisoft.Bandizip',
     state: 'missing',
     installed: null,
     latest: '8.06',
   }
-  const zip: Availability = {
+  const whale: Availability = {
     ...version,
-    id: 'Bandisoft.Bandizip',
+    id: 'NAVER.Whale',
     state: 'current',
-    installed: '8.02',
-    latest: '8.02',
+    installed: '5.41.429.8',
+    latest: '5.41.429.8',
   }
-  const user = await withTwoPacks([view])
+  const user = await withTwoPacks([zip])
   const failed = {
-    id: view.id,
+    id: zip.id,
     attempt: 1,
     phase: 'failed' as const,
     manualDownload: true,
@@ -1523,7 +1774,7 @@ it('keeps WinGet details and manual recovery in both history views after the nex
       'WinGet 설치 실패 · 종료 코드 0x8A150011 (-1978335215)\n설치 파일의 SHA-256이 WinGet 목록과 달라 실행을 차단했습니다.\nstdout · Installer hash does not match.\n공식 설치 파일 검증 실패 · Windows 디지털 서명 확인 실패',
   }
   const succeeded = {
-    id: zip.id,
+    id: whale.id,
     attempt: 1,
     phase: 'succeeded' as const,
     message: '설치 버전 확인 완료',
@@ -1535,17 +1786,17 @@ it('keeps WinGet details and manual recovery in both history views after the nex
     mode: 'ensure',
     log: [failed, succeeded],
     jobs: [
-      { ...failed, version: view, reboot: false },
-      { ...succeeded, version: zip, reboot: false },
+      { ...failed, version: zip, reboot: false },
+      { ...succeeded, version: whale, reboot: false },
     ],
   })
-  await user.click(tile('반디뷰'))
   await user.click(tile('반디집'))
+  await user.click(tile('네이버 웨일'))
   await user.click(button('선택 설치·업데이트'))
   expect(screen.getByRole('dialog').textContent).toContain('WinGet 해시가 일치하지 않을 때만')
   await user.click(dialog().getByRole('checkbox'))
   await user.click(button('작업 시작'))
-  expect(api.install).toHaveBeenCalledExactlyOnceWith([view.id, zip.id], 'ensure', false, undefined)
+  expect(api.install).toHaveBeenCalledExactlyOnceWith([zip.id, whale.id], 'ensure', false, undefined)
   expect(api.tool).not.toHaveBeenCalled()
   for (const tab of ['앱별 상태', '작업 로그']) {
     await user.click(dialog().getByRole('button', { name: tab }))
@@ -1555,31 +1806,31 @@ it('keeps WinGet details and manual recovery in both history views after the nex
     expect(body).toContain('stdout · Installer hash does not match.')
     expect(body).toContain('Windows 디지털 서명 확인 실패')
     expect(body).toContain('설치 버전 확인 완료')
-    expect(dialog().queryByRole('button', { name: '반디집 공식 다운로드' })).toBeNull()
-    await user.click(dialog().getByRole('button', { name: '반디뷰 공식 다운로드' }))
-    expect(api.tool).toHaveBeenLastCalledWith('bandiView')
+    expect(dialog().queryByRole('button', { name: '웨일 공식 다운로드' })).toBeNull()
+    await user.click(dialog().getByRole('button', { name: '반디집 공식 다운로드' }))
+    expect(api.tool).toHaveBeenLastCalledWith('bandizip')
   }
   await user.click(dialog().getByText('닫기'))
-  expect(tile('반디뷰').textContent).toContain('미설치')
-  expect(selected('반디뷰')).toBe(true)
-  expect(selected('반디집')).toBe(false)
+  expect(tile('반디집').textContent).toContain('미설치')
+  expect(selected('반디집')).toBe(true)
+  expect(selected('네이버 웨일')).toBe(false)
   await user.click(button('작업 내역'))
   expect(screen.getByRole('dialog').textContent).toContain('0x8A150011')
   await user.click(dialog().getByRole('button', { name: '실패 1개 재시도' }))
-  expect(dialog().getByText('반디뷰')).toBeTruthy()
-  expect(dialog().queryByText('반디집')).toBeNull()
+  expect(dialog().getByText('반디집')).toBeTruthy()
+  expect(dialog().queryByText('네이버 웨일')).toBeNull()
   expect(api.install).toHaveBeenCalledTimes(1)
 })
 
 it('records signed recovery without a second app confirmation or a manual link for unrelated failures', async () => {
-  const view = {
-    id: 'Bandisoft.BandiView',
+  const zip = {
+    id: 'Bandisoft.Bandizip',
     attempt: 1,
     phase: 'succeeded' as const,
     message: '설치 버전 확인 완료',
   }
-  const zip = {
-    id: 'Bandisoft.Bandizip',
+  const kakao = {
+    id: 'Kakao.KakaoTalk',
     attempt: 1,
     phase: 'denied' as const,
     message: '종료 코드 0x800704C7 · 관리자 승인 취소',
@@ -1592,35 +1843,35 @@ it('records signed recovery without a second app confirmation or a manual link f
     mode: 'ensure',
     log: [
       {
-        id: view.id,
+        id: zip.id,
         attempt: 1,
         phase: 'installing',
         message: 'WinGet 해시 불일치 → 공식 서명 검증 설치로 전환\n종료 코드 0x8A150011',
       },
       {
-        id: view.id,
+        id: zip.id,
         attempt: 1,
         phase: 'installing',
-        message: '반디소프트 서명 확인 완료 · BandiView 8.06 공식 설치 실행 중',
+        message: '반디소프트 서명 확인 완료 · Bandizip 8.06 공식 설치 실행 중',
       },
-      view,
       zip,
+      kakao,
     ],
     jobs: [
       {
-        ...view,
-        version: { ...version, id: view.id, installed: '8.06', latest: '8.06', state: 'current' },
+        ...zip,
+        version: { ...version, id: zip.id, installed: '8.06', latest: '8.06', state: 'current' },
         reboot: false,
       },
-      { ...zip, version: null, reboot: false },
+      { ...kakao, version: null, reboot: false },
     ],
   })
-  await user.click(tile('반디뷰'))
   await user.click(tile('반디집'))
+  await user.click(tile('카카오톡'))
   await user.click(button('선택 설치·업데이트'))
   await user.click(dialog().getByRole('checkbox'))
   await user.click(button('작업 시작'))
-  expect(api.install).toHaveBeenCalledExactlyOnceWith([view.id, zip.id], 'ensure', false, undefined)
+  expect(api.install).toHaveBeenCalledExactlyOnceWith([zip.id, kakao.id], 'ensure', false, undefined)
   expect(dialog().getByText('권한 거부 1개 재시도')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('관리자 승인 거부 또는 권한 부족')
   expect(dialog().queryByRole('button', { name: /공식 다운로드/ })).toBeNull()
@@ -2025,9 +2276,9 @@ it('shows only one AMD Auto-Detect link on an APU, without automatically launchi
 it('explains GeForce searches and Radeon support links in About without starting a lookup', async () => {
   const user = await open()
   const brand = button('다하고래 정보 및 라이선스')
-  expect(within(brand).getByText('v0.3.1 HF3')).toBeTruthy()
+  expect(within(brand).getByText('v0.3.1 HF4')).toBeTruthy()
   await user.click(brand)
-  const about = await screen.findByRole('dialog', { name: '다하고래 v0.3.1 HF3' })
+  const about = await screen.findByRole('dialog', { name: '다하고래 v0.3.1 HF4' })
   const note = within(about).getByText('GPU 드라이버').parentElement?.textContent
   expect(note).toContain('GeForce GTX 10·16 / RTX 20·30·40·50')
   expect(note).toMatch(/GTX 10은 보안 업데이트.*Game Ready.*Studio/)
@@ -2305,7 +2556,7 @@ it('keeps the log drawer available after queue events, cancellation and a failed
 })
 
 it('keeps the same six IDs update-only after clicking an inactive zero-add preset', async () => {
-  const versions = essentials.map(([id]) => ({ ...version, id }))
+  const versions = mixedSix.map(([id]) => ({ ...version, id }))
   const user = await withTwoPacks(versions)
   vi.mocked(api.install).mockResolvedValueOnce({ ...sixApps(0, true), mode: 'updates' })
   await user.click(button('표시된 업데이트 선택 (6)'))
@@ -2315,12 +2566,12 @@ it('keeps the same six IDs update-only after clicking an inactive zero-add prese
   expect(pack.textContent).toContain('0개')
   await user.click(pack)
   const afterClick = pack.getAttribute('aria-pressed')
-  expect(essentials.every(([, name]) => selected(name))).toBe(true)
+  expect(mixedSix.every(([, name]) => selected(name))).toBe(true)
   const action = button(/^선택 (업데이트|설치·업데이트)$/)
   const label = action.textContent
   await user.click(action)
   const confirmation = screen.getByRole('dialog').textContent
-  for (const [, name] of essentials) expect(dialog().getByText(name)).toBeTruthy()
+  for (const [, name] of mixedSix) expect(dialog().getByText(name)).toBeTruthy()
   await user.click(dialog().getByRole('checkbox'))
   await user.click(button('작업 시작'))
   expect(api.install).toHaveBeenCalledExactlyOnceWith(
@@ -2341,7 +2592,7 @@ it('a partial preset keeps existing update-only IDs separate and still toggles o
   const pack = button(/기본 필수/)
   await user.click(pack)
   expect(pack.getAttribute('aria-pressed')).toBe('true')
-  await user.click(button('선택 설치·업데이트 (5)'))
+  await user.click(button('선택 설치·업데이트 (4)'))
   for (const [, name] of essentials.slice(1)) expect(dialog().getByText(name)).toBeTruthy()
   expect(dialog().queryByText('반디집')).toBeNull()
   await user.click(button('취소'))
@@ -2651,7 +2902,7 @@ it('does not trigger a background driver lookup after switching tabs during fall
 
 it('keeps the active search and update-only selection when a preset adds nothing', async () => {
   const user = await withTwoPacks(essentials.map(([id]) => ({ ...version, id })))
-  await user.click(button('표시된 업데이트 선택 (6)'))
+  await user.click(button('표시된 업데이트 선택 (5)'))
   const search = screen.getByLabelText('앱 검색') as HTMLInputElement
   await user.type(search, 'Steam')
   expect(search.value).toBe('Steam')
@@ -2661,7 +2912,7 @@ it('keeps the active search and update-only selection when a preset adds nothing
   await user.click(pack)
   expect(search.value).toBe('Steam')
   await user.click(button('선택 업데이트'))
-  expect(screen.getByRole('dialog').textContent).toContain('6개 앱 업데이트 확인')
+  expect(screen.getByRole('dialog').textContent).toContain('5개 앱 업데이트 확인')
   expect(api.install).not.toHaveBeenCalled()
 })
 
@@ -2670,7 +2921,7 @@ it('keeps update-only intent at execution after removing one app from a preset',
   await user.click(button('표시된 업데이트 선택 (1)'))
   await user.click(button(/기본 필수/))
   await user.click(tile('Steam'))
-  expect(button('선택 설치·업데이트 (4)')).toBeTruthy()
+  expect(button('선택 설치·업데이트 (3)')).toBeTruthy()
   await user.click(button('업데이트 전용 (1)'))
   expect(dialog().getByText('반디집')).toBeTruthy()
   expect(dialog().queryByText('카카오톡')).toBeNull()
@@ -2685,6 +2936,6 @@ it('keeps update-only intent at execution after removing one app from a preset',
   )
   await user.click(dialog().getByText('닫기'))
   expect(button('업데이트 전용 재시도 (1)')).toBeTruthy()
-  expect(button('선택 설치·업데이트 (4)')).toBeTruthy()
+  expect(button('선택 설치·업데이트 (3)')).toBeTruthy()
   expect(selected('Steam')).toBe(false)
 })

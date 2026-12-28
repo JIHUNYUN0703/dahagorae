@@ -79,7 +79,29 @@ pub(crate) struct Registration {
     pub version: Option<String>,
 }
 
-/// WinGet uses local registrations as a veto on a fresh install.
+impl Registration {
+    pub(crate) fn read(mut value: impl FnMut(&str) -> Value) -> Result<Self, &'static str> {
+        // InstallLocation is optional. A listed directory which no longer
+        // exists makes this registration inconclusive, not a fresh install.
+        const LOCATION: &str = "Windows에 등록된 설치 폴더를 확인하지 못했습니다. 설치된 앱과 실제 설치 위치를 확인하세요.";
+        let folder = value("InstallLocation");
+        if folder.kind == Kind::Unknown {
+            return Err(LOCATION);
+        }
+        if let Some(location) = folder.data {
+            let path = std::path::Path::new(location.trim().trim_matches('"'));
+            if !path.as_os_str().is_empty() && (!crate::system::local_path(path) || !path.is_dir())
+            {
+                return Err(LOCATION);
+            }
+        }
+        Ok(Self {
+            version: value("DisplayVersion").data,
+        })
+    }
+}
+
+/// Local evidence can veto a fresh install or a stale WinGet result.
 pub(crate) fn registered_app(
     matches: impl Fn(&str) -> bool,
 ) -> Result<Option<Registration>, &'static str> {
@@ -159,14 +181,16 @@ fn registrations(
                     continue;
                 };
                 if matches(display.trim()) {
-                    let version = registry_value(root.0, &child, "DisplayVersion", Kind::Text).data;
+                    let entry = Registration::read(|field| {
+                        registry_value(root.0, &child, field, Kind::Text)
+                    })?;
                     if found
                         .as_ref()
-                        .is_some_and(|previous| previous.version != version)
+                        .is_some_and(|previous| previous.version != entry.version)
                     {
                         return Ok(Some(Registration { version: None }));
                     }
-                    found = Some(Registration { version });
+                    found = Some(entry);
                 }
             }
         }

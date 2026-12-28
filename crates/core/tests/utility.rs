@@ -93,7 +93,7 @@ fn catalog_is_unique_and_closed() {
             .iter()
             .filter(|a| a.source == Source::Winget)
             .count(),
-        13
+        12
     );
     for bad in [
         "--all",
@@ -118,7 +118,7 @@ fn exact_once_retry_and_continue_after_failure() {
     assert!(events.windows(2).all(|p| p[0] <= p[1]));
     assert_eq!(
         q.jobs.iter().map(|j| j.phase).collect::<Vec<_>>(),
-        [Succeeded, Skipped, Failed, Succeeded, Failed]
+        [Succeeded, Skipped, Failed, Succeeded, LookupError]
     );
     assert_eq!(q.retry_ids(), ["procexp", "autoruns"]);
     assert!(q.jobs[3].reboot);
@@ -348,11 +348,11 @@ fn simulate(q: &mut Queue, install: impl Fn(&App) -> InstallResult + Sync) {
 fn six_apps_retry_only_one_keeps_five_successes_their_reboot_and_the_original_error() {
     let ids: Vec<_> = CATALOG
         .iter()
-        .filter(|a| a.packs.contains(&"기본"))
+        .filter(|a| a.packs.contains(&"기본") || a.id == "CPUID.CPU-Z")
         .map(|a| a.id.clone())
         .collect();
     let mut initial = Queue::new(&ids, Mode::Ensure).unwrap();
-    let failed = "Bandisoft.BandiView";
+    let failed = "Bandisoft.Bandizip";
     simulate(&mut initial, |app| {
         if app.id == failed {
             InstallResult::ManualDownload("종료 코드 0x8A150011\nSHA-256 불일치".into())
@@ -528,6 +528,10 @@ fn last_app_timeout_is_not_a_cancellation_and_needs_a_conclusive_fresh_scan() {
         assert_eq!(other.revision, revision);
     }
     other.rechecked(&availability(lookup(&ids[1]).unwrap(), State::Missing));
+    assert!(resubmit(&mut other).is_err());
+    other.rechecked(&availability(lookup(&ids[1]).unwrap(), State::Update));
+    assert!(resubmit(&mut other).is_err());
+    other.rechecked(&availability(lookup(&ids[1]).unwrap(), State::Current));
     assert!(resubmit(&mut other).is_ok());
     assert_eq!(other.revision, revision + 1);
     assert_eq!(q.jobs[1].phase, Phase::TimedOut);
@@ -538,7 +542,7 @@ fn late_exit_is_bound_to_the_timed_out_job_and_keeps_reboot_across_scans_and_bat
     for (id, code, next_batch) in [
         ("Valve.Steam", 0x8a150109, false),
         ("ieumoffice", 3010, true),
-        ("Bandisoft.BandiView", 3010, false),
+        ("Bandisoft.Bandizip", 3010, false),
     ] {
         let app = lookup(id).unwrap();
         let request = || Queue::new(&[id.into()], Mode::Ensure).unwrap();
@@ -742,6 +746,18 @@ fn before_install_reboot_blocks_immediate_retry_without_blocking_other_retries()
 }
 
 #[test]
+fn retired_bandiview_cannot_enter_a_builtin_install_or_update_batch() {
+    let retired = "Bandisoft.BandiView";
+    for mode in [Mode::Ensure, Mode::Updates] {
+        assert!(Queue::new(&[retired.into()], mode).is_err());
+        assert!(Queue::new(&["Bandisoft.Bandizip".into(), retired.into()], mode).is_err());
+        assert!(Queue::new(&["Bandisoft.Bandizip".into()], mode).is_ok());
+    }
+    assert!(lookup(retired).is_none());
+    assert!(CATALOG.iter().all(|app| app.name != "반디뷰"));
+}
+
+#[test]
 fn default_sections_are_minimal_and_only_standard_apps_are_in_packs() {
     for id in [
         "Google.Chrome",
@@ -776,13 +792,13 @@ fn default_sections_are_minimal_and_only_standard_apps_are_in_packs() {
             .map(|a| a.id.as_str())
             .collect::<Vec<_>>()
     };
-    assert_eq!(ids(Section::Standard).len(), 12);
+    assert_eq!(ids(Section::Standard).len(), 11);
     assert_eq!(ids(Section::Office), ["ieumoffice"]);
     assert_eq!(
         ids(Section::Expert),
         ["procexp", "autoruns", "OBSProject.OBSStudio"]
     );
-    assert_eq!(CATALOG.len(), 16);
+    assert_eq!(CATALOG.len(), 15);
     let obs = lookup("OBSProject.OBSStudio").unwrap();
     assert_eq!(obs.source, Source::Winget);
     assert!(obs.exclude_from_select_all && obs.packs.is_empty());
@@ -800,7 +816,6 @@ fn two_presets_have_exact_members_in_grid_order_and_leave_individual_apps_out() 
     let essentials = [
         "Bandisoft.Bandizip",
         "Kakao.KakaoTalk",
-        "Bandisoft.BandiView",
         "NAVER.Whale",
         "Discord.Discord",
         "Valve.Steam",

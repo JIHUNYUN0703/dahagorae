@@ -20,7 +20,6 @@ pub enum Shortcut {
     AppInstaller,
     IeumOffice,
     Whale,
-    BandiView,
     Bandizip,
     Terms(String),
 }
@@ -75,7 +74,6 @@ fn destination(
         Shortcut::Display => wide("ms-settings:display"),
         Shortcut::IeumOffice => wide("https://ieumoffice.com/"),
         Shortcut::Whale => wide("https://whale.naver.com/download/"),
-        Shortcut::BandiView => wide("https://kr.bandisoft.com/bandiview/"),
         Shortcut::Bandizip => wide("https://kr.bandisoft.com/bandizip/"),
         Shortcut::Terms(id) => wide(terms_url(&id)?),
         Shortcut::Tools => {
@@ -170,9 +168,18 @@ mod tests {
     }
 
     #[test]
+    fn retired_bandiview_has_no_builtin_terms_or_download_shortcut() {
+        assert!(terms_url("Bandisoft.BandiView").is_err());
+        assert!(serde_json::from_str::<Shortcut>(r#""bandiView""#).is_err());
+        let terms: BTreeMap<String, serde_json::Value> =
+            serde_json::from_str(include_str!("../../../assets/utility-terms.json")).unwrap();
+        assert_eq!(terms.len(), catalog::CATALOG.len());
+        assert!(terms.keys().all(|id| catalog::lookup(id).is_some()));
+    }
+
+    #[test]
     fn download_shortcuts_are_product_pages_without_arguments() {
         for (tool, page) in [
-            ("bandiView", "https://kr.bandisoft.com/bandiview/"),
             ("bandizip", "https://kr.bandisoft.com/bandizip/"),
             ("whale", "https://whale.naver.com/download/"),
         ] {

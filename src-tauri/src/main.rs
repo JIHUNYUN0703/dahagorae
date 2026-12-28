@@ -59,6 +59,7 @@ fn main() {
             discard_preview,
             commit_finish,
             scan_apps,
+            review_installations,
             run_queue,
             cancel_work,
             shipping_card,
@@ -82,5 +83,5 @@ fn native_title_includes_hotfix_without_changing_package_version() {
         .iter()
         .find(|w| w.label == "main")
         .unwrap();
-    assert_eq!(main.title, "다하고래 v0.3.1 HF3");
+    assert_eq!(main.title, "다하고래 v0.3.1 HF4");
 }

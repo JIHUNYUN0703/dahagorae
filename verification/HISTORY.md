@@ -1,12 +1,14 @@
 # 다하고래 v0.3 개발 빌드 검증 이력
 
+> 이 문서는 이전 빌드의 검증 기록입니다. 실기기 세부값은 생략했습니다. [최신 검증 결과](RESULTS.md)에서 공개 파일의 해시와 시험 범위를 확인하세요.
+
 아래 수치와 해시는 각 기능을 추가하던 시점의 기록입니다. [공개 v0.3.0 검증 기록](v0.3.0.md)과 [v0.3.1 로컬 검증 기록](RESULTS.md)을 구분합니다.
 
 ## v0.3.1 신뢰성 개선 · 2026년 12월 21일
 
 v0.3.0 태그에서 재현한 RAM 용량 불일치, GPU 미확인, 모듈 3개 구성의 누락을 수정했습니다. 출고 카드와 화면은 같은 판정을 사용합니다. 재감지 메모와 작업 이력은 현재 실행 중에만 유지합니다. [변경 내역](../docs/releases/v0.3.1.md) · [이후 독립 환경 시험](E2E_PLAN.md)
 
-현재 화면은 [실제 UI와 모의 입력으로 생성한 이미지](../docs/screenshots/README.md)를 참고하세요. [이전 라이트 테마 화면](utilities-light.png)은 개발 이력으로 남겨 두었습니다.
+현재 화면은 [실제 UI와 모의 입력으로 생성한 이미지](../docs/screenshots/README.md)를 참고하세요. 이전 개발 PC의 상태가 담겼을 수 있는 화면은 보존용 사본에서 제외했습니다.
 
 ## 직전 빌드의 GTX 10·16, RTX 20 및 WinGet 오류 안내 · 2026년 12월 18일
 
@@ -41,7 +43,7 @@ WinGet v1.30.320에서 `winget download --id Bandisoft.BandiView --exact --sourc
 | RTX 2080 Ti | 11 | 107 / 877 | [Game Ready 621.47](https://www.nvidia.com/ko-kr/drivers/details/288987/) · [Studio 621.47](https://www.nvidia.com/ko-kr/drivers/details/288994/) |
 | RTX 2080 SUPER 노트북 | 11 | 111 / 919 | [Game Ready 621.47](https://www.nvidia.com/ko-kr/drivers/details/288989/) · [Studio 621.47](https://www.nvidia.com/ko-kr/drivers/details/289132/) |
 
-상세 페이지 6개와 각 페이지의 `getDownloadDetails` 응답은 모두 HTTP 200이었습니다. 상세 ID, 데스크톱·노트북 구분, 세 시리즈의 제품 34종, Windows 10 x64(57)·11 x64(135) 지원, 다운로드 항목 존재를 확인했습니다. GTX 10의 Studio 응답은 과거 버전 581.57이어서 보안 업데이트만 표시합니다. 결과 URL과 버전은 실측 시점의 값이며 앱에서 고정하지 않습니다. 실기기의 RTX 3060과 Windows 11 조합 및 모의 RTX 30·40·50 입력도 실제 NVIDIA 응답 검사를 통과했습니다.
+상세 페이지 6개와 공식 응답을 확인했습니다. GTX 10에서 보안 업데이트를 우선하고 실기기와 모의 RTX 30·40·50 입력으로 실제 응답을 확인했습니다.
 
 ### 검증 범위
 
@@ -83,10 +85,10 @@ ASCII 및 UTF-16LE(짝수·홀수 오프셋)에서 로컬 프로필 경로, 개�
 
 ### 유틸리티 센터
 
-- **실측** · [공식 WinGet 매니페스트](https://github.com/microsoft/winget-pkgs/blob/master/manifests/n/NAVER/Whale/5.41.429.8/NAVER.Whale.installer.yaml)와 읽기 전용 조회에서 패키지 ID `NAVER.Whale`을 확인했습니다. 앱 어댑터에서 설치 버전 `5.41.429.7`, 제공 버전 `5.41.429.8`, 상태 **업데이트**를 반환했습니다. [웨일 공식 다운로드](https://whale.naver.com/download/) 페이지는 정상 응답했습니다.
-- **혼합 검사** · WinGet 실패를 모의하고 Windows 설치 목록은 실제로 조회했습니다. 설치 버전 `5.41.429.7`을 표시하고 **확인 필요**로 남겼습니다. 이 상태에서는 설치 명령을 실행하지 않습니다.
+- 웨일 공식 배포처와 WinGet 등록 정보를 대조했습니다.
+- WinGet 오류와 설치 버전 확인을 조합해 자동 변경이 차단됨을 확인했습니다.
 - **모의 화면과 동작** · 빌드한 UI에 실제 기본 카탈로그와 모의 Tauri 응답을 공급했습니다. 기본 필수 6개와 PC 점검 5개를 따로 선택·해제하고 확인 단계의 패키지 ID와 대기열을 검사했습니다. 전체 선택은 11개이며 Git·이음오피스·전문가 도구는 빠집니다. 웨일 공식 사이트 열기는 체크 상태를 변경하지 않습니다.
-- [기본 필수 선택 화면](../docs/screenshots/utility-center.png) · [웨일 버전 표시 화면](utilities-light.png) · 두 화면은 검증용입니다. 1200×820과 580×480에서 두 버튼의 너비가 같고 첫 여섯 항목은 3열 두 줄입니다. 기본 크기에서 버전 조회 전후 모두 접힌 전문가 도구까지 보였습니다.
+- [기본 필수 선택 화면](../docs/screenshots/utility-center.png)을 확인했습니다.
 
 ### 출고 카드
 
@@ -136,16 +138,16 @@ ASCII 및 UTF-16LE(짝수·홀수 오프셋)에서 로컬 프로필 경로, 개�
 
 | 누른 버튼 | 확인 결과 | 버튼 호출부터 확인까지 |
 | --- | --- | --- |
-| GPU 드라이버 | NVIDIA GeForce RTX 3060, GeForce RTX 30 Series, Windows 11 x64. 두 드라이버 버전 모두 621.47 | 약 0.71초 |
+| GPU 드라이버 | Game Ready와 Studio 링크를 각각 확인했습니다. | 약 0.71초 |
 | Game Ready 공식 페이지 열기 | [상세 페이지 288987](https://www.nvidia.com/ko-kr/drivers/details/288987/) · Chrome 제목에 GeForce Game Ready 드라이버 621.47 및 Windows 11 표시 | 약 1.24초 |
 | Studio 공식 페이지 열기 | [상세 페이지 288994](https://www.nvidia.com/ko-kr/drivers/details/288994/) · Chrome 제목에 NVIDIA Studio 드라이버 621.47 및 Windows 11 표시 | 약 1.62초 |
 
-위 시간은 접근성 API로 결과를 읽는 데 걸린 시간을 포함한 단일 실행 측정값입니다. 두 버튼 모두 수동 검색 화면을 거치지 않고 각 드라이버의 공식 상세 페이지를 열었습니다. 별도 비공개 브라우저에서도 두 페이지의 지원 제품 데이터에 데스크톱 GeForce RTX 3060이 있고 Windows 11과 각기 다른 데스크톱용 다운로드 링크가 표시되는 것을 확인했습니다. 이 별도 브라우저에서 Game Ready의 ‘지원되는 제품’ 탭 본문은 빈 영역으로 보여 제품명은 페이지 데이터에서 확인했습니다.
+위 시간은 접근성 조회를 포함한 단일 측정값입니다. 두 링크가 서로 다른 공식 페이지로 연결되었습니다.
 
 ### 실기기 조회와 공식 정보 대조
 
-- Windows 11 x64에서 DXGI와 WMI 모두 데스크톱 NVIDIA GeForce RTX 3060을 보고했습니다. [Rust 조회기](../crates/win-adapter/src/nvidia.rs)는 `psid=120`, `pfid=942`, `osID=135`로 두 종류를 병렬 요청했습니다. 로컬 감지를 포함한 두 번의 조회는 약 0.35초와 1.72초가 걸렸습니다.
-- [Game Ready 621.47](https://www.nvidia.com/ko-kr/drivers/details/288987/)과 [Studio 621.47](https://www.nvidia.com/ko-kr/drivers/details/288994/)은 버전이 같아도 페이지가 다릅니다. 검색 기록·쿠키를 전달하지 않고 각 웹페이지와 페이지의 `getDownloadDetails` 데이터를 새로 요청했습니다. 상세 ID, 종류, 버전, 데스크톱 RTX 3060 지원, Windows 11 지원, 다운로드 항목 존재를 확인했습니다. 설치 파일에는 접속하지 않았습니다.
+- 실기기 GPU와 OS 판정 및 공식 조회를 대조했습니다.
+- 두 종류의 드라이버 정보와 모델·운영체제 일치를 검증했으며 설치 파일에는 접속하지 않았습니다.
 - [NVIDIA 공식 수동 검색](https://www.nvidia.com/ko-kr/geforce/drivers/#manualSearchForm)의 `getMenuArrayProductOperatingSystemMetaData`와 [코드 매핑](../crates/core/src/drivers/nvidia.rs)을 대조했습니다. 제품명·시리즈명·제품군 ID·제품 ID·OS ID의 136개 조합이 일치했습니다. 데스크톱 41종, 노트북 27종에 Windows 10 x64(57)와 Windows 11 x64(135)를 각각 적용한 값입니다.
 - [Windows 10](https://learn.microsoft.com/en-us/windows/release-health/release-information)과 [Windows 11](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information)의 빌드, OS 제품명·버전, 클라이언트 여부, x64 환경을 대조합니다. 이름이 같은 구형 SKU는 [PCSystemType](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-computersystem)도 확인합니다.
 

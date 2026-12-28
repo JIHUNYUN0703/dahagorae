@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod clipboard;
 pub mod hardware;
 pub mod nvidia;
+pub mod recovery;
 pub mod shortcuts;
 pub mod utilities;
 pub use system::{previous_webview_profile, timestamp};

@@ -12,7 +12,6 @@ import {
   Gpu,
   HardDrive,
   Headphones,
-  Image,
   Layers,
   LoaderCircle,
   MemoryStick,
@@ -30,7 +29,6 @@ import { whaleId, type App, type PartKind } from './model'
 const appSymbols: Record<string, LucideIcon> = {
   'Bandisoft.Bandizip': FolderArchive,
   'Kakao.KakaoTalk': MessageCircle,
-  'Bandisoft.BandiView': Image,
   [whaleId]: Globe,
   'Discord.Discord': Headphones,
   'Valve.Steam': Gamepad2,

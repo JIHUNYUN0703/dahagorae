@@ -22,6 +22,7 @@ import type { Desktop } from './controller'
 import {
   byId,
   filterApps,
+  needsReview,
   officialDownload,
   whaleId,
   sourceLabel,
@@ -44,6 +45,7 @@ import { BatchConfirm, QueueDrawer } from './UtilityQueue'
 import { resultNotice, retryRequest, stopLabel } from './queueSession'
 import { packageName, Versions } from './UtilityVersion'
 import { DriverButton } from './DriverButton'
+import { InstallationRecovery } from './InstallationRecovery'
 
 const packs = [
   ['기본', '기본 필수', Sparkles],
@@ -160,9 +162,14 @@ function AppTile({
 }
 
 export function UtilityCenter({ d }: { d: Desktop }) {
-  const { catalog, catalogWarning, toolsReady } = d.startup!
+  const { catalog, catalogWarning, toolsReady, recovery } = d.startup!
   const appsById = byId(catalog)
   const blocked = new Set(d.queue?.blockedIds)
+  if (recovery?.error || recovery?.items.some((item) => item.running)) {
+    for (const app of catalog) blocked.add(app.id)
+  } else {
+    for (const item of recovery?.items ?? []) blocked.add(item.id)
+  }
   const [selection, setSelection] = useState<Selection>(() => new Map())
   const selected = [...selection.keys()]
   const [category, setCategory] = useState('')
@@ -194,7 +201,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
       !blocked.has(a.id) &&
       (inPreset(a) || (selection.has(a.id) && (a.section !== 'expert' || expertOpen))),
   )
-  const isProblem = (item: App) => ['unknown', 'unavailable'].includes(d.versions[item.id]?.state ?? '')
+  const isProblem = (item: App) => needsReview(d.versions[item.id])
   const expertUpdates = experts.filter(isUpdate).length
   const expertProblems = experts.filter(isProblem).length
   const problems = catalog.filter(isProblem)
@@ -298,7 +305,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
     )
   }
   async function install(officeConfirmed: boolean) {
-    if (!batch || d.busy) return
+    if (!batch || d.busy || batch.ids.some((id) => blocked.has(id))) return
     setBatch(undefined)
     setHistory(true)
     const q = await d.runQueue(batch, officeConfirmed)
@@ -470,7 +477,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
                     <ChevronRight size={14} />
                   </button>
                 )}
-                {blocked.size > 0 && (
+                {blocked.size > 0 && !recovery?.items.length && !recovery?.error && (
                   <span className="blocked-notice">
                     {Array.from(blocked, (id) => appsById[id].name).join(' · ')} 설치 보류 · 설치 창이
                     닫힌 뒤 전체 버전 확인을 눌러 주세요.
@@ -570,6 +577,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
           </div>
         </div>
         <div className="app-scroll" ref={gridRef}>
+          <InstallationRecovery d={d} />
           {catalogWarning && (
             <div role="alert" className="catalog-warning">
               <b>catalog.custom.json</b> · {catalogWarning}
@@ -677,7 +685,9 @@ export function UtilityCenter({ d }: { d: Desktop }) {
               <b>개 선택</b>
               {selected.length > 0 && <ChevronRight size={15} />}
             </button>
-            {queue?.rebootRequired && <span className="badge review">재부팅 필요</span>}
+            {(queue?.rebootRequired || recovery?.items.some((item) => item.reboot)) && (
+              <span className="badge review">재부팅 필요</span>
+            )}
             {queue && (
               <button
                 className="btn"
@@ -706,6 +716,7 @@ export function UtilityCenter({ d }: { d: Desktop }) {
         <QueueDrawer
           d={d}
           queue={queue}
+          blocked={blocked}
           close={() => setHistory(false)}
           retry={(b) => {
             setHistory(false)

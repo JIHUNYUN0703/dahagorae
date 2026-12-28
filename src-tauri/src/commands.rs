@@ -21,6 +21,7 @@ use win_adapter::{
     admin::{WindowsSettings, elevated},
     backups::{Backups, Choice},
     clipboard, hardware, nvidia,
+    recovery::{Recovery, Report as RecoveryReport},
     shortcuts::{Shortcut, open},
     timestamp,
     utilities::{self, UtilityService},
@@ -56,6 +57,7 @@ struct Session {
     result: Option<Outcome>,
     availability: BTreeMap<String, Availability>,
     queue: Option<QueueView>,
+    recovery: RecoveryReport,
 }
 
 /// Send history only on bootstrap and command completion, never on every
@@ -108,9 +110,26 @@ impl Session {
 
     fn record_scan(&mut self, item: &Availability, can_recheck: bool) {
         self.availability.insert(item.id.clone(), item.clone());
-        if can_recheck && let Some(view) = &mut self.queue {
+        if can_recheck
+            && !self.recovery.blocked(&item.id)
+            && let Some(view) = &mut self.queue
+        {
             view.current.rechecked(item);
         }
+    }
+
+    fn record_recovery(&mut self, report: RecoveryReport) {
+        if report.error.is_none()
+            && let Some(view) = &mut self.queue
+        {
+            view.current.collect_late_exits();
+            for id in view.current.blocked_ids.clone() {
+                if !report.blocked(&id) {
+                    view.current.release_hold(&id);
+                }
+            }
+        }
+        self.recovery = report;
     }
 
     fn clear_inspection(&mut self) {
@@ -138,7 +157,7 @@ impl Drop for Guard<'_> {
 }
 impl Desktop {
     pub fn load() -> Self {
-        match win_adapter::catalog::load() {
+        let mut desktop = match win_adapter::catalog::load() {
             Ok(catalog) => Self {
                 catalog,
                 ..Self::default()
@@ -147,7 +166,12 @@ impl Desktop {
                 catalog_warning: Some(message),
                 ..Self::default()
             },
+        };
+        let report = Recovery::local().review(&desktop.catalog, &[]);
+        if let Ok(data) = desktop.session.get_mut() {
+            data.record_recovery(report);
         }
+        desktop
     }
     fn lock(&self) -> Result<MutexGuard<'_, Session>> {
         self.session.lock().map_err(|_| ERROR)
@@ -197,6 +221,7 @@ pub struct Startup {
     inspection: Option<Inspection>,
     availability: Vec<Availability>,
     queue: Option<QueueView>,
+    recovery: RecoveryReport,
     result: Option<Outcome>,
     active: Option<&'static str>,
     elevated: bool,
@@ -212,6 +237,7 @@ pub fn bootstrap(state: State<'_, Desktop>) -> Result<Startup> {
         inspection: data.inspection.clone(),
         availability: data.availability.values().cloned().collect(),
         queue: data.latest_queue().cloned(),
+        recovery: data.recovery.clone(),
         result: data.result.clone(),
         active: data.active.as_ref().map(|a| a.task),
         elevated: elevated(),
@@ -439,7 +465,7 @@ pub async fn scan_apps(
             data.availability.remove(&item.id);
         }
     }
-    Ok(utilities::scan(
+    let found = utilities::scan(
         state.catalog.clone(),
         items,
         true,
@@ -455,8 +481,49 @@ pub async fn scan_apps(
             );
         },
     )
-    .await)
+    .await;
+    let report = Recovery::local().review(&state.catalog, if can_recheck { &found } else { &[] });
+    state.lock()?.record_recovery(report);
+    Ok(found)
 }
+
+#[derive(Serialize)]
+pub struct InstallationReview {
+    recovery: RecoveryReport,
+    queue: Option<QueueView>,
+}
+
+#[tauri::command]
+pub async fn review_installations(
+    state: State<'_, Desktop>,
+    release: Option<String>,
+    confirmed: bool,
+) -> Result<InstallationReview> {
+    let _guard = state.begin("read")?;
+    let store = Recovery::local();
+    let report = if let Some(token) = release {
+        if utilities::installer_running() {
+            return Err(LOCKED);
+        }
+        store.release(&state.catalog, &token, confirmed)?
+    } else {
+        store.review(&state.catalog, &[])
+    };
+    let mut data = state.lock()?;
+    data.record_recovery(report);
+    Ok(InstallationReview {
+        recovery: data.recovery.clone(),
+        queue: data.latest_queue().cloned(),
+    })
+}
+
+#[derive(Serialize)]
+pub struct BatchResult {
+    #[serde(flatten)]
+    queue: QueueView,
+    recovery: RecoveryReport,
+}
+
 fn confirmed_queue(
     catalog: &Catalog,
     ids: &[String],
@@ -481,7 +548,7 @@ pub async fn run_queue(
     confirmed: bool,
     office_confirmed: Option<bool>,
     retry_batch: Option<u64>,
-) -> Result<QueueView> {
+) -> Result<BatchResult> {
     let confirmed = confirmed_queue(
         &state.catalog,
         &ids,
@@ -495,6 +562,13 @@ pub async fn run_queue(
             "이전 설치가 진행 중입니다. 설치 창을 확인하고 종료 후 전체 버전을 다시 조회하세요.",
         );
     }
+    // Validate again under the native work guard. The adapter also claims
+    // its own durable ticket immediately before each individual launch.
+    let store = Recovery::local();
+    let report = store.review(&state.catalog, &[]);
+    let allowed = report.check(&ids);
+    state.lock()?.record_recovery(report);
+    allowed?;
     let mut queue = confirmed.following(
         state.lock()?.queue.as_mut().map(|view| &mut view.current),
         retry_batch,
@@ -512,7 +586,13 @@ pub async fn run_queue(
             },
         )
         .await;
-    state.lock()?.latest_queue().cloned().ok_or(ERROR)
+    let report = store.review(&state.catalog, &[]);
+    let mut data = state.lock()?;
+    data.record_recovery(report);
+    Ok(BatchResult {
+        queue: data.latest_queue().cloned().ok_or(ERROR)?,
+        recovery: data.recovery.clone(),
+    })
 }
 #[tauri::command]
 pub fn cancel_work(state: State<'_, Desktop>) -> Result<()> {
